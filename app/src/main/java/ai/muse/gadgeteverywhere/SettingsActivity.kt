@@ -150,6 +150,11 @@ class SettingsActivity : Activity() {
             ai.muse.gadgeteverywhere.doll.DollOverlay.refresh(this@SettingsActivity)
         }
         group.addView(dollSwitch)
+        // Ask Muse (fork.6): the owner's doll Worker. Both fields filled in
+        // means tapping the robot asks Muse; empty keeps tap-to-open-app.
+        field(ai.muse.gadgeteverywhere.doll.DollAsk.URL_KEY, R.string.doll_worker_url)
+        field(ai.muse.gadgeteverywhere.doll.DollAsk.TOKEN_KEY, R.string.doll_worker_token, true)
+        toggle(ai.muse.gadgeteverywhere.doll.DollAsk.TTS_KEY, R.string.doll_tts)
         section(R.string.settings_calls, R.string.settings_calls_help)
         toggle("call_full_duplex", R.string.call_full_duplex)
         toggle(IncomingCall.BLOCKED, R.string.incoming_block)

@@ -177,14 +177,19 @@ object DollOverlay {
                     if (moved < dp(12) && System.currentTimeMillis() - downAt < 400) {
                         robotView.pet()
                         // A tap is the person asking: show the full card behind
-                        // the bubble while it is fresh, else open the app.
+                        // the bubble while it is fresh; else ask Muse when a
+                        // doll Worker is configured (fork.6); else open the app.
                         val card = lastCard?.takeIf { System.currentTimeMillis() < lastCardUntil }
-                        if (card != null) {
-                            app.startActivity(Intent(app, DisplayActivity::class.java)
+                        when {
+                            card != null -> app.startActivity(Intent(app, DisplayActivity::class.java)
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                                 .putExtra("request", JSONObject(card.toString()).put("mode", "card").toString()))
-                        } else {
-                            app.startActivity(Intent(app, ControlActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            DollAsk.configured(app) -> app.startActivity(
+                                Intent(app, AskActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                            else -> app.startActivity(
+                                Intent(app, ControlActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
                         }
                     }
                     true
@@ -277,6 +282,72 @@ object DollOverlay {
 
     /** speech.say is speaking: bubble the words and move the mouth. */
     fun speech(text: String) = say(text, speaking = true)
+
+    /** A large bubble that stays for [durationMs]; shared by ask states. */
+    private fun largeBubble(text: String, durationMs: Long) {
+        main.post {
+            val view = bubble ?: return@post
+            resize(large = true)
+            view.maxLines = 12
+            view.text = if (text.length > 800) text.take(800) + "…" else text
+            view.visibility = View.VISIBLE
+            bubbleClose?.visibility = View.VISIBLE
+            main.removeCallbacks(hideBubble)
+            main.postDelayed(hideBubble, durationMs)
+        }
+    }
+
+    /** Ask Muse (fork.6): the question is out, show the thinking state. */
+    fun askStarted(context: Context, question: String) {
+        refresh(context.applicationContext)
+        largeBubble("思考中…\n$question", 190_000)
+        main.post { robot?.thinking() }
+    }
+
+    /**
+     * The answer is back: large bubble (truncated past 800 chars), kept as
+     * the fresh card so tapping the robot opens the full text. Read aloud
+     * when the doll TTS switch is on.
+     */
+    fun askAnswer(context: Context, answer: String) {
+        val app = context.applicationContext
+        lastCard = JSONObject().put("title", "Muse 回答").put("text", answer)
+        lastCardUntil = System.currentTimeMillis() + 300_000
+        refresh(app)
+        largeBubble(answer, 120_000)
+        main.post { robot?.say(answer) }
+        if (AppSettings.read(app).optBoolean(DollAsk.TTS_KEY, false)) speakAloud(app, answer)
+    }
+
+    /** Asking failed or timed out: bubble the reason. */
+    fun askError(context: Context, message: String) {
+        refresh(context.applicationContext)
+        largeBubble("問 Muse 失敗：$message", 30_000)
+        main.post { robot?.wave() }
+    }
+
+    private var tts: android.speech.tts.TextToSpeech? = null
+    private var ttsPending: String? = null
+
+    /** Optional answer read-aloud with the device TTS engine. */
+    private fun speakAloud(app: Context, text: String) {
+        val spoken = text.take(android.speech.tts.TextToSpeech.getMaxSpeechInputLength())
+        main.post {
+            val engine = tts
+            if (engine == null) {
+                ttsPending = spoken
+                tts = android.speech.tts.TextToSpeech(app) { status ->
+                    if (status == android.speech.tts.TextToSpeech.SUCCESS) {
+                        tts?.language = java.util.Locale.TAIWAN
+                        ttsPending?.let { tts?.speak(it, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "doll-answer") }
+                    }
+                    ttsPending = null
+                }
+            } else {
+                engine.speak(spoken, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "doll-answer")
+            }
+        }
+    }
 
     /** An alarm started ringing: startle awake. */
     fun alarm() = main.post { robot?.wakeUp() }

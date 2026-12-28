@@ -237,3 +237,13 @@ at once (the card behind it is kept, so the robot tap still works); the
 wake bubble screen over the lock screen has the same ×, and tapping
 anywhere else there still closes it. The standby screen still keeps the
 latest card.
+
+With a doll Worker URL and token filled in under the companion settings
+(fork.6), tapping the robot — when no fresh card is behind the bubble —
+opens an ask screen instead of the app: type or dictate a question, and
+the bubble shows the thinking state, then Muse's answer (tap the robot
+for the full text; an optional switch reads answers aloud). The question
+goes to the owner's own Worker (`POST /v1/doll/ask`, then polling
+`/v1/doll/answer` for up to 180 seconds); the URL and token live only in
+the app's private settings. With the fields empty, tapping opens the app
+as before.

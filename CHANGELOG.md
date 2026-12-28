@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.0-beta.1-fork.6 — unreleased (michliu fork)
+
+- Tap the robot to ask Muse: with a doll Worker URL and token filled in
+  under the companion settings, tapping the robot (when no fresh card is
+  behind the bubble) opens an ask screen with typing and voice dictation.
+  The bubble shows the thinking state, then the answer; tapping the robot
+  opens the full text, and an optional switch reads answers aloud.
+  Questions go to the owner's own Worker (`/v1/doll/ask` plus polling,
+  180-second timeout); the URL and token live only in private settings.
+  Unconfigured, tapping still opens the app.
+
 ## 0.6.0-beta.1-fork.5 — unreleased (michliu fork)
 
 - The robot companion's speech bubble gets a × in its top corner (card
