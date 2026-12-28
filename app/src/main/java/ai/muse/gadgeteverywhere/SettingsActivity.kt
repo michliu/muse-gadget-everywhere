@@ -130,6 +130,26 @@ class SettingsActivity : Activity() {
         toggle("notify_muse", R.string.notify_muse)
         toggle(LastCard.OFF, R.string.standby_no_card)
         toggle("developer", R.string.developer_mode)
+        section(R.string.settings_doll, R.string.settings_doll_help)
+        @android.annotation.SuppressLint("UseSwitchCompatOrMaterialCode")
+        val dollSwitch = Switch(this).apply {
+            text = getString(R.string.doll_enabled)
+            setTextColor(getColor(R.color.ink))
+            isChecked = config.optBoolean(ai.muse.gadgeteverywhere.doll.DollOverlay.KEY, false)
+            setPadding(0, 18, 0, 18)
+            tag = "doll_enabled"
+        }
+        dollSwitch.setOnCheckedChangeListener { _, on ->
+            // Applies at once, like Hey Muse; Save only carries the value over.
+            val stored = AppSettings.read(this@SettingsActivity)
+            stored.put(ai.muse.gadgeteverywhere.doll.DollOverlay.KEY, on)
+            try { AppSettings.write(this@SettingsActivity, stored) } catch (_: Exception) { }
+            if (on && !Settings.canDrawOverlays(this@SettingsActivity)) {
+                Toast.makeText(this@SettingsActivity, R.string.doll_needs_overlay, Toast.LENGTH_LONG).show()
+            }
+            ai.muse.gadgeteverywhere.doll.DollOverlay.refresh(this@SettingsActivity)
+        }
+        group.addView(dollSwitch)
         section(R.string.settings_calls, R.string.settings_calls_help)
         toggle("call_full_duplex", R.string.call_full_duplex)
         toggle(IncomingCall.BLOCKED, R.string.incoming_block)
@@ -173,7 +193,7 @@ class SettingsActivity : Activity() {
                     if (automationKey.isNotEmpty()) result.put("automation_key", automationKey)
                     // Not in the form: as they are stored now, which may be newer than this screen.
                     val stored = AppSettings.read(this@SettingsActivity)
-                    for (key in listOf(WakeWord.SWITCH, WakeWord.SENSITIVITY)) stored.opt(key)?.let { result.put(key, it) }
+                    for (key in listOf(WakeWord.SWITCH, WakeWord.SENSITIVITY, ai.muse.gadgeteverywhere.doll.DollOverlay.KEY)) stored.opt(key)?.let { result.put(key, it) }
                     val port = result.optString("mqtt_port")
                     if (port.isNotEmpty() && (port.toIntOrNull() ?: 0) !in 1..65535) {
                         Toast.makeText(this@SettingsActivity, R.string.invalid_port, Toast.LENGTH_LONG).show()

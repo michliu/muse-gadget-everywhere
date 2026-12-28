@@ -212,3 +212,12 @@ Home actions report accepted/changed states; physical completion depends on the 
 `device.health` reads available system health. `device.status` shows the connection, event delivery states and recent command outcomes. Failed event delivery records a short HTTP status or exception class in `last_error`, without storing the server response body. Events target a stable UUID side-chat per device. The bounded command audit stores names, success flags and durations, not command parameters or output. Event bodies may contain transcript or configured home state, so treat them as user data.
 
 `system.run` is absent from the normal command catalog. **Trusted developer mode** is a local opt-in with an explanation: a shell runs under the app UID and can read app credentials. It is not sandboxed away from those credentials. Its output and execution time are bounded. Keep the mode off for normal household use.
+
+
+## Robot companion (fork)
+
+Settings can show the FloatLayer robot as a floating companion (off by
+default, needs the overlay grant). It is draggable, tap-to-pet opens the
+app, card titles appear in its speech bubble, it moves its mouth during
+`speech.say`, and it startles awake when an alarm rings. Its animation
+pauses while the screen is off.

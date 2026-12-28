@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0-beta.1-fork.3 — unreleased (michliu fork)
+
+- The FloatLayer robot companion joins the app (phase 1): an optional
+  floating robot, off by default, enabled in Settings. Drag it, tap to pet
+  it and open Muse; it bubbles card titles, speaks along with
+  `speech.say`, and startles when an alarm rings. Animation pauses while
+  the screen is off. OpenAI chat, realtime voice and the 3D doll stay in
+  FloatLayer for now.
+
 ## 0.6.0-beta.1-fork.2 — unreleased (michliu fork)
 
 - `camera.capture` accepts `"auto": true`: the camera screen wakes over the

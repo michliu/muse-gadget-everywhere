@@ -175,6 +175,7 @@ class GadgetService : Service() {
         foreground()
         if (!destroyed && runner?.isAlive != true) bridge = DeviceBridge(this)
         if (!destroyed) WakeWord.serviceStarted()
+        if (!destroyed) ai.muse.gadgeteverywhere.doll.DollOverlay.refresh(this)
     }
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (destroyed) return START_NOT_STICKY
@@ -316,6 +317,7 @@ class GadgetService : Service() {
         destroyed = true
         if (state != "error") lastState = "stopped"
         try { if (bridge != null && Python.isStarted()) Python.getInstance().getModule("androidtv.service").callAttr("stop") } catch (_: Exception) { }
+        ai.muse.gadgeteverywhere.doll.DollOverlay.hide(this)
         bridge?.close()
         bridge = null
         if (instance.get() === this) instance.clear()

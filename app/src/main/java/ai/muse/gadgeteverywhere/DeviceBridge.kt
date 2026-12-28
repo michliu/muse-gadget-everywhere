@@ -20,6 +20,7 @@ import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
+import ai.muse.gadgeteverywhere.doll.DollOverlay
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -44,7 +45,7 @@ class DeviceBridge(context: Context) {
 
     /** A card that came while something rang. It waits, because on a TV covering the alarm's or the call's screen counts as an answer to it. */
     private var heldCard: JSONObject? = null
-    private val ringChanged: () -> Unit = { showHeld() }
+    private val ringChanged: () -> Unit = { if (Ringer.ringing.isNotEmpty()) DollOverlay.alarm(); showHeld() }
 
     init { current = this; Alarms.tellMissed(app) }
 
@@ -226,6 +227,7 @@ class DeviceBridge(context: Context) {
                 open(DisplayActivity::class.java, request)
             }
             LastCard.keep(request)
+            DollOverlay.card(request.optString("title"), request.optString("text"))
             JSONObject().put("state", if (waits) "waiting" else "requested").put("job_id", request.getString("job_id"))
         }
         "screen.clear" -> { LastCard.clear(); hold(null); museScreen.get()?.closeMuseScreen(); screen = JSONObject().put("state", "hidden"); screen }
@@ -239,7 +241,7 @@ class DeviceBridge(context: Context) {
         }
         "media.control" -> media.control(params)
         "media.status" -> media.status()
-        "speech.say" -> media.speak(params)
+        "speech.say" -> { DollOverlay.speech(params.optString("text")); media.speak(params) }
         "speech.status" -> media.speechStatus()
         "speech.stop" -> media.stopSpeech()
         "voice.listen" -> {
