@@ -96,7 +96,8 @@ class DisplayActivity : Activity(), MuseScreen {
             textSize = 15f
             maxLines = 14
             ellipsize = android.text.TextUtils.TruncateAt.END
-            setPadding(dp(14), dp(10), dp(14), dp(10))
+            // Right padding leaves room for the × so it never covers text.
+            setPadding(dp(14), dp(10), dp(50), dp(10))
             background = GradientDrawable().apply {
                 setColor(Color.WHITE)
                 cornerRadius = dp(16).toFloat()
@@ -104,9 +105,27 @@ class DisplayActivity : Activity(), MuseScreen {
             this.text = if (body.length > 800) body.take(800) + "…" else body
         }
         val robot = RobotView(this)
+        // Explicit × on the bubble's top corner; tapping anywhere else
+        // still closes too.
+        val close = TextView(this).apply {
+            text = "×"
+            contentDescription = "Close bubble"
+            setTextColor(Color.rgb(0x5A, 0x67, 0x7D))
+            textSize = 20f
+            gravity = Gravity.CENTER
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { finish() }
+        }
+        val bubbleWrap = FrameLayout(this).apply {
+            addView(bubble, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+            ))
+            addView(close, FrameLayout.LayoutParams(dp(44), dp(44), Gravity.TOP or Gravity.END))
+        }
         val frame = FrameLayout(this).apply {
             setBackgroundColor(Color.argb(0xB3, 0x10, 0x14, 0x1C))
-            addView(bubble, FrameLayout.LayoutParams(
+            addView(bubbleWrap, FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
             ).apply { setMargins(dp(20), 0, dp(20), dp(190)) })

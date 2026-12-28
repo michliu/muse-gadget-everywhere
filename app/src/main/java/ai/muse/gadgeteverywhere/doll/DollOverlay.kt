@@ -36,6 +36,7 @@ object DollOverlay {
     private var container: FrameLayout? = null
     private var robot: RobotView? = null
     private var bubble: TextView? = null
+    private var bubbleClose: TextView? = null
     private var params: WindowManager.LayoutParams? = null
     private var receiver: BroadcastReceiver? = null
     private var appContext: Context? = null
@@ -44,7 +45,14 @@ object DollOverlay {
     @Volatile private var lastCardUntil = 0L
     private val hideBubble = Runnable {
         bubble?.visibility = View.GONE
+        bubbleClose?.visibility = View.GONE
         resize(large = false)
+    }
+
+    /** The bubble's × was tapped: hide now, keep the card for a robot tap. */
+    private fun dismissBubble() {
+        main.removeCallbacks(hideBubble)
+        hideBubble.run()
     }
 
     fun enabled(context: Context): Boolean = AppSettings.read(context).optBoolean(KEY, false)
@@ -88,6 +96,7 @@ object DollOverlay {
             container = null
             robot = null
             bubble = null
+            bubbleClose = null
             params = null
         }
     }
@@ -104,15 +113,31 @@ object DollOverlay {
             textSize = 13f
             maxLines = 12
             ellipsize = android.text.TextUtils.TruncateAt.END
-            setPadding(dp(10), dp(6), dp(10), dp(6))
+            // Right padding leaves room for the × so it never covers text.
+            setPadding(dp(10), dp(6), dp(42), dp(6))
             background = GradientDrawable().apply {
                 setColor(Color.WHITE)
                 cornerRadius = dp(12).toFloat()
             }
             layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT)
         }
+        // A 40dp touch target with a small × glyph; as a clickable child it
+        // consumes its own taps, so dismissing never pets or drags the robot.
+        val closeView = TextView(app).apply {
+            visibility = View.GONE
+            text = "×"
+            contentDescription = "Close bubble"
+            setTextColor(Color.rgb(0x5A, 0x67, 0x7D))
+            textSize = 18f
+            gravity = Gravity.CENTER
+            isClickable = true
+            isFocusable = true
+            layoutParams = FrameLayout.LayoutParams(dp(40), dp(40), Gravity.TOP or Gravity.END)
+            setOnClickListener { dismissBubble() }
+        }
         val frame = FrameLayout(app).apply {
             addView(bubbleView)
+            addView(closeView)
             addView(robotView, FrameLayout.LayoutParams(dp(132), dp(132), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         }
         @Suppress("DEPRECATION")
@@ -175,6 +200,7 @@ object DollOverlay {
         container = frame
         robot = robotView
         bubble = bubbleView
+        bubbleClose = closeView
         params = layout
         val screenReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
@@ -197,6 +223,7 @@ object DollOverlay {
             view.maxLines = 3
             view.text = if (clean.length > 90) clean.take(90) + "…" else clean
             view.visibility = View.VISIBLE
+            bubbleClose?.visibility = View.VISIBLE
             main.removeCallbacks(hideBubble)
             main.postDelayed(hideBubble, 6_000)
             if (speaking) robot?.say(clean) else robot?.wave()
@@ -229,6 +256,7 @@ object DollOverlay {
             view.maxLines = 12
             view.text = if (body.length > 800) body.take(800) + "…" else body
             view.visibility = View.VISIBLE
+            bubbleClose?.visibility = View.VISIBLE
             main.removeCallbacks(hideBubble)
             main.postDelayed(hideBubble, durationMs)
             robot?.wave()
@@ -242,6 +270,7 @@ object DollOverlay {
         main.post {
             main.removeCallbacks(hideBubble)
             bubble?.visibility = View.GONE
+            bubbleClose?.visibility = View.GONE
             resize(large = false)
         }
     }

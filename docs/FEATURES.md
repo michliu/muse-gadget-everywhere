@@ -229,4 +229,8 @@ so no `screen.action` events are produced. `screen.status` still reports
 `wake: true` card still turns the screen on: overlay windows stay behind
 the lock screen, so it shows a bubble-styled screen over it instead.
 Tapping the robot opens the full card behind the bubble while it is fresh,
-otherwise the app. The standby screen still keeps the latest card.
+otherwise the app. The bubble carries a × in its top corner to dismiss it
+at once (the card behind it is kept, so the robot tap still works); the
+wake bubble screen over the lock screen has the same ×, and tapping
+anywhere else there still closes it. The standby screen still keeps the
+latest card.

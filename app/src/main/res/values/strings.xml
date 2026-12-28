@@ -412,7 +412,7 @@
     <string name="settings_home">Home Assistant</string>
     <string name="settings_mqtt">MQTT</string>
     <string name="settings_doll">Robot companion</string>
-    <string name="settings_doll_help">A floating robot over other apps: drag it, tap to pet it. While it is on, cards show only in its speech bubble, never as the full card screen; tap it to open the full card. It speaks along with speech and startles when an alarm rings. Needs the overlay grant.</string>
+    <string name="settings_doll_help">A floating robot over other apps: drag it, tap to pet it. While it is on, cards show only in its speech bubble, never as the full card screen; tap it to open the full card, or the bubble's × to dismiss it. It speaks along with speech and startles when an alarm rings. Needs the overlay grant.</string>
     <string name="doll_enabled">Show the robot companion</string>
     <string name="doll_needs_overlay">Grant overlay access first (Device, Diagnostics &amp; setup), then the robot can appear.</string>
     <string name="settings_privacy">Events &amp; advanced access</string>

@@ -301,7 +301,7 @@
     <string name="settings_home">Home Assistant</string>
     <string name="settings_mqtt">MQTT</string>
     <string name="settings_doll">ロボットの相棒</string>
-    <string name="settings_doll_help">他のアプリの上に浮かぶ小さなロボットです。ドラッグでき、タップでなでられます。オンの間、カードは吹き出しにだけ表示され、全画面カードは開きません。タップするとカード全体を開けます。読み上げに合わせて話し、アラームで驚いて起きます。オーバーレイ権限が必要です。</string>
+    <string name="settings_doll_help">他のアプリの上に浮かぶ小さなロボットです。ドラッグでき、タップでなでられます。オンの間、カードは吹き出しにだけ表示され、全画面カードは開きません。タップするとカード全体を開け、吹き出しの × で閉じられます。読み上げに合わせて話し、アラームで驚いて起きます。オーバーレイ権限が必要です。</string>
     <string name="doll_enabled">ロボットの相棒を表示</string>
     <string name="doll_needs_overlay">先にオーバーレイ権限を許可してください（Device、Diagnostics &amp; setup）。</string>
     <string name="settings_privacy">イベントと高度なアクセス</string>

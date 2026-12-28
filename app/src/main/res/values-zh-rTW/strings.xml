@@ -301,7 +301,7 @@
     <string name="settings_home">Home Assistant</string>
     <string name="settings_mqtt">MQTT</string>
     <string name="settings_doll">機器人人偶</string>
-    <string name="settings_doll_help">懸浮在其他 App 上的小機器人：可拖曳、點按摸頭。開啟時卡片只顯示在它的泡泡裡，不開完整卡片畫面；點它可看完整卡。語音播報時跟著說話、鬧鐘響時驚醒。需要 overlay 授權。</string>
+    <string name="settings_doll_help">懸浮在其他 App 上的小機器人：可拖曳、點按摸頭。開啟時卡片只顯示在它的泡泡裡，不開完整卡片畫面；點它可看完整卡，點泡泡右上角 × 可關閉泡泡。語音播報時跟著說話、鬧鐘響時驚醒。需要 overlay 授權。</string>
     <string name="doll_enabled">顯示機器人人偶</string>
     <string name="doll_needs_overlay">先授權 overlay（Device → Diagnostics &amp; setup），人偶才能出現。</string>
     <string name="settings_privacy">事件與進階存取</string>
