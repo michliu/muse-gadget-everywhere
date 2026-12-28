@@ -45,7 +45,20 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v3
 
+      # Stable fork signing key from secrets, so fork updates install over
+      # earlier fork builds. The keystore never enters the repository.
+      - name: Decode fork signing key
+        env:
+          FORK_KEYSTORE_B64: ${{ secrets.FORK_KEYSTORE_B64 }}
+        run: |
+          printf '%s' "$FORK_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/fork-signing.p12"
+          echo "MUSE_FORK_STORE=$RUNNER_TEMP/fork-signing.p12" >> $GITHUB_ENV
+
       - name: Compile and lint Android runtime
+        env:
+          MUSE_FORK_STORE_PASSWORD: ${{ secrets.FORK_KEYSTORE_PASSWORD }}
+          MUSE_FORK_KEY_ALIAS: ${{ secrets.FORK_KEY_ALIAS }}
+          MUSE_FORK_KEY_PASSWORD: ${{ secrets.FORK_KEY_PASSWORD }}
         run: ./gradlew -PmodernRuntime=true :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug --no-daemon
 
       - name: Verify packaged trust store and native alignment

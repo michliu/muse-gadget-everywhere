@@ -43,7 +43,11 @@ anything that depends on them.
 ## People come first
 
 - `camera.capture` and `voice.listen` only open a screen. Someone at the
-  device has to press the button, so ask them and wait.
+  device has to press the button, so ask them and wait. The one exception:
+  `camera.capture` with `auto: true` wakes the screen over the lock screen
+  and takes one photo by itself, then closes. Use `auto` only when the user
+  explicitly asked for an automatic photo; the camera indicator still shows,
+  and a `camera.captured` or `camera.failed` event reports the outcome.
 - A TV or tablet is often shared. Don't show or say private things on it
   unless asked to.
 

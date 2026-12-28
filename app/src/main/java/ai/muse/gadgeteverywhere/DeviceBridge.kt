@@ -252,8 +252,10 @@ class DeviceBridge(context: Context) {
         "camera.capture" -> {
             quiet()
             require(app.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) { "No camera on this device" }
-            open(CameraActivity::class.java)
-            JSONObject().put("state", "awaiting_user")
+            val auto = params.optBoolean("auto")
+            if (auto) wakeScreen()
+            open(CameraActivity::class.java, JSONObject().put("auto", auto))
+            JSONObject().put("state", if (auto) "auto_capturing" else "awaiting_user")
         }
         "alarm.set" -> alarmSet(Alarms.setAlarm(app, params.getString("time"), strings(params.optJSONArray("days")), params.optString("label")))
         "timer.set" -> alarmSet(Alarms.setTimer(app, params.getInt("seconds"), params.optString("label")))

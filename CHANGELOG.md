@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0-beta.1-fork.2 — unreleased (michliu fork)
+
+- `camera.capture` accepts `"auto": true`: the camera screen wakes over the
+  lock screen, takes one photo by itself once the preview settles, and
+  closes, reporting `camera.captured` or `camera.failed`. The default stays
+  `false`, so the shutter still belongs to the person at the device.
+- Fork builds are signed with a stable fork key from CI secrets, so later
+  fork versions install over earlier ones without uninstalling.
+
 ## 0.6.0-beta.1-fork.1 — unreleased (michliu fork)
 
 - `screen.show` accepts `"wake": true`: the card turns the screen on and

@@ -10,6 +10,7 @@ __pycache__/
 .venv/
 
 # Local credentials, device state and signing material.
+.signing/
 .env
 .env.*
 !.env.example
