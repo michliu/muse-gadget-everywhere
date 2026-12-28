@@ -18,6 +18,8 @@ anything that depends on them.
 
 - `screen.show` puts a card with text, an image or buttons on the screen. The
   reply doesn't wait for a button: presses are in `events.list` afterwards.
+  With `wake: true` the card also turns the screen on over the lock screen;
+  use it only when the person asked to be woken or alerted.
 - `media.play` plays a URL in the app's own player. `tv.cast` uses a Cast
   receiver; find one with `cast.discover`.
 - `speech.say` speaks with the voice installed on the device.

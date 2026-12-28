@@ -12,6 +12,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.provider.Settings
 import android.speech.SpeechRecognizer
 import com.google.android.gms.tasks.Tasks
@@ -127,7 +128,20 @@ class DeviceBridge(context: Context) {
         val shown = CallActivity.offerCard(card)
         if (!shown && CallSession.isActive()) return
         hold(null)
-        if (!shown) try { open(DisplayActivity::class.java, card) } catch (_: IllegalArgumentException) { screen = JSONObject().put("state", "hidden") }
+        if (!shown) try {
+            if (card.optBoolean("wake")) wakeScreen()
+            open(DisplayActivity::class.java, card)
+        } catch (_: IllegalArgumentException) { screen = JSONObject().put("state", "hidden") }
+    }
+
+    /** A wake card turns the display on even when the activity already exists behind the lock screen. */
+    private fun wakeScreen() {
+        val power = app.getSystemService(Context.POWER_SERVICE) as PowerManager
+        @Suppress("DEPRECATION")
+        power.newWakeLock(
+            PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP or PowerManager.ON_AFTER_RELEASE,
+            "musegadget:card-wake",
+        ).acquire(15_000)
     }
 
     fun canPresent(): Boolean = GadgetApplication.visibleActivity.get() != null || Settings.canDrawOverlays(app)
@@ -206,7 +220,11 @@ class DeviceBridge(context: Context) {
                 require(canPresent()) { "Open the app or grant overlay access to show this screen" }
                 hold(request)
                 screen = JSONObject().put("state", "waiting").put("job_id", request.getString("job_id"))
-            } else if (!CallActivity.offerCard(request)) open(DisplayActivity::class.java, request)
+            } else if (!CallActivity.offerCard(request)) {
+                require(canPresent()) { "Open the app or grant overlay access to show this screen" }
+                if (request.optBoolean("wake")) wakeScreen()
+                open(DisplayActivity::class.java, request)
+            }
             LastCard.keep(request)
             JSONObject().put("state", if (waits) "waiting" else "requested").put("job_id", request.getString("job_id"))
         }

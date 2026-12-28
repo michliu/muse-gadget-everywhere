@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0-beta.1-fork.1 — unreleased (michliu fork)
+
+- `screen.show` accepts `"wake": true`: the card turns the screen on and
+  shows over the lock screen, like an alarm screen. The default stays
+  `false`, so ordinary cards still render quietly behind the lock screen.
+
 ## 0.6.0-beta.1 — 2026-12-23
 
 **Pre-release. [0.5.0](https://github.com/hypery11/muse-gadget-everywhere/releases/tag/v0.5.0) stays the recommended download.**

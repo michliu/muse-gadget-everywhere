@@ -2,6 +2,7 @@ package ai.muse.gadgeteverywhere
 
 import android.app.Activity
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.media3.ui.PlayerView
@@ -35,6 +36,18 @@ class DisplayActivity : Activity(), MuseScreen {
         playerView = null
         job = request.optString("job_id")
         bridge?.museScreen = java.lang.ref.WeakReference(this)
+        // A card that asked to wake the screen shows over the lock screen, like an alarm; any other card resets both.
+        val wake = request.optBoolean("wake")
+        if (Build.VERSION.SDK_INT >= 27) {
+            setTurnScreenOn(wake)
+            setShowWhenLocked(wake)
+        } else if (wake) {
+            @Suppress("DEPRECATION")
+            window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+        } else {
+            @Suppress("DEPRECATION")
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+        }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (bridge != null && request.optString("mode") == "media") {
             playerView = PlayerView(this).apply { player = bridge.media.player; useController = true }

@@ -6,7 +6,7 @@ The same validated command interface serves Muse, **Device controls**, and local
 
 | Command | Parameters | Observed outcome |
 |---|---|---|
-| `screen.show` | Optional `title`, `text`, `image`, `buttons: [{id,label}]`, `ttl_s` | Requested job; `screen.status` confirms rendering and image completion |
+| `screen.show` | Optional `title`, `text`, `image`, `buttons: [{id,label}]`, `ttl_s`, `wake` | Requested job; `screen.status` confirms rendering and image completion |
 | `screen.clear`, `screen.status` | None | Hidden/rendered state of this app's screen |
 | `media.play` | `url`; optional `queue`, `subtitle`, `mime`, `title` | Native player job, then `media.status` shows playing/buffering/error |
 | `media.control` | `action`: pause/resume/stop/next/previous/seek/volume; `value` for seek seconds or volume 0–1 | Observed player state, position and queue index |
@@ -15,6 +15,8 @@ The same validated command interface serves Muse, **Device controls**, and local
 | `speech.stop`, `speech.status` | None | Installed engine and utterance state |
 
 Native playback works without a Cast receiver. HLS, DASH, normal media files, VTT/SRT subtitles, queues, seeking, audio focus and Android MediaSession are supported; DRM provisioning is not implemented. Codecs depend on the device. MediaSession controls this app's player, not arbitrary apps.
+
+A card does not turn the screen on by itself: sent to a sleeping, locked phone it renders behind the lock screen and waits. With `"wake": true` the card turns the screen on and shows over the lock screen, like an alarm screen; it still needs the overlay exemption to open from the background. The default is `false`.
 
 `screen.show`, `media.play`, `tv.launch`, camera and voice screens need a visible app or Android's overlay exemption. `tv.launch` reports **dispatched**: Android does not provide confirmation that another app rendered successfully. HTTP(S) URLs and installed package names are accepted; arbitrary `intent://` URIs are rejected.
 
