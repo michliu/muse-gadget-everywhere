@@ -31,6 +31,14 @@ import kotlin.math.abs
  */
 object DollOverlay {
     const val KEY = "doll_enabled"
+    /** Which character shows: "dog" (default, fork.7) or "robot". */
+    const val CHARACTER_KEY = "doll_character"
+    const val CHARACTER_DOG = "dog"
+    const val CHARACTER_ROBOT = "robot"
+
+    fun character(context: Context): String =
+        if (AppSettings.read(context).optString(CHARACTER_KEY, CHARACTER_DOG) == CHARACTER_ROBOT)
+            CHARACTER_ROBOT else CHARACTER_DOG
 
     private val main = Handler(Looper.getMainLooper())
     private var container: FrameLayout? = null
@@ -103,7 +111,11 @@ object DollOverlay {
 
     private fun show(app: Context) {
         appContext = app
-        if (container != null) return
+        if (container != null) {
+            // Already floating: a character switch applies in place.
+            robot?.setCharacter(character(app))
+            return
+        }
         val density = app.resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
         val robotView = RobotView(app)

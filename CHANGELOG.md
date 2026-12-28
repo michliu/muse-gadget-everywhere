@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.0-beta.1-fork.7 — unreleased (michliu fork)
+
+- The companion can be the owner's Saint Bernard puppy (front-view
+  artwork, cut out with a transparent background) or the robot: a
+  character switch under the companion settings picks between them,
+  defaulting to the puppy, and applies at once without restarting the
+  service. The puppy breathes gently at idle and rocks side to side
+  when happy, like a wagging tail; bubbles, the ×, tap-to-ask and the
+  wake bubble screen all follow the chosen character. The settings
+  section is renamed "Desktop companion".
+
 ## 0.6.0-beta.1-fork.6 — unreleased (michliu fork)
 
 - Tap the robot to ask Muse: with a doll Worker URL and token filled in

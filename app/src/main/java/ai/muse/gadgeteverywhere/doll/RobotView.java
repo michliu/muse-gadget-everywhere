@@ -10,6 +10,7 @@ import android.graphics.Path;
 import android.graphics.RectF;
 import android.view.View;
 
+import ai.muse.gadgeteverywhere.AppSettings;
 import ai.muse.gadgeteverywhere.R;
 
 import java.util.ArrayList;
@@ -29,7 +30,8 @@ public class RobotView extends View {
 
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint bitmapPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-    private final Bitmap robotBitmap;
+    private Bitmap robotBitmap;
+    private boolean dog = true; // fork.7: Saint Bernard puppy by default
     private final Random rnd = new Random();
 
     private Mood mood = Mood.IDLE;
@@ -66,7 +68,24 @@ public class RobotView extends View {
 
     public RobotView(Context c) {
         super(c);
-        robotBitmap = BitmapFactory.decodeResource(c.getResources(), R.drawable.doll_robot);
+        String character = AppSettings.INSTANCE.read(c)
+                .optString(DollOverlay.CHARACTER_KEY, DollOverlay.CHARACTER_DOG);
+        loadCharacter(c, character);
+    }
+
+    private void loadCharacter(Context c, String character) {
+        dog = !DollOverlay.CHARACTER_ROBOT.equals(character);
+        robotBitmap = BitmapFactory.decodeResource(c.getResources(),
+                dog ? R.drawable.doll_dog : R.drawable.doll_robot);
+    }
+
+    /** Switch character in place (settings toggle, no service restart). */
+    public void setCharacter(String character) {
+        boolean wantDog = !DollOverlay.CHARACTER_ROBOT.equals(character);
+        if (wantDog == dog && robotBitmap != null) return;
+        loadCharacter(getContext(), character);
+        pet();
+        invalidate();
     }
 
     @Override protected void onAttachedToWindow() {
@@ -143,7 +162,7 @@ public class RobotView extends View {
         if (mood == Mood.SLEEP) {
             setMood(Mood.EXCITED, 2200, "醒了醒了！");
         } else if (rnd.nextBoolean()) {
-            setMood(Mood.EXCITED, 2200, "太棒了！");
+            setMood(Mood.EXCITED, 2200, dog ? "汪！太棒了！" : "太棒了！");
         } else {
             setMood(Mood.SHY, 2200, "害羞啦");
         }
@@ -221,22 +240,25 @@ public class RobotView extends View {
 
         // Transform animation over the still front-view artwork: idle
         // float, blink squash, wave rock, startle/pet bounce, speech pulse.
+        // The puppy sits on the ground: gentler breathing bob, and its
+        // happy states rock side to side like a wagging tail.
         float bob = walking
                 ? -Math.abs((float) Math.sin(now / 130.0)) * h * 0.02f
-                : (float) Math.sin(now / 700.0) * h * 0.012f;
-        float tilt = 0f;
+                : (float) Math.sin(now / (dog ? 900.0 : 700.0)) * h * (dog ? 0.007f : 0.012f);
+        float tilt = dog && mood == Mood.IDLE ? (float) Math.sin(now / 1100.0) * 1.5f : 0f;
         float scaleX = 1f, scaleY = 1f;
         switch (mood) {
             case WAVING:
-                tilt = (float) Math.sin(now / 140.0) * 7f;
-                bob -= Math.abs((float) Math.sin(now / 220.0)) * h * 0.02f;
+                tilt = (float) Math.sin(now / (dog ? 110.0 : 140.0)) * (dog ? 6f : 7f);
+                bob -= Math.abs((float) Math.sin(now / 220.0)) * h * (dog ? 0.03f : 0.02f);
                 break;
             case DANCING:
-                tilt = (float) Math.sin(now / 180.0) * 8f;
+                tilt = (float) Math.sin(now / (dog ? 150.0 : 180.0)) * 8f;
                 bob -= Math.abs((float) Math.sin(now / 180.0)) * h * 0.035f;
                 break;
             case EXCITED:
-                bob -= Math.abs((float) Math.sin(now / 150.0)) * h * 0.045f;
+                tilt = dog ? (float) Math.sin(now / 120.0) * 5f : 0f;
+                bob -= Math.abs((float) Math.sin(now / 150.0)) * h * (dog ? 0.055f : 0.045f);
                 break;
             case SPEAKING: {
                 float pulse = (float) Math.sin(now / 90.0) * 0.015f;

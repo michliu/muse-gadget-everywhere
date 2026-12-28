@@ -214,11 +214,12 @@ Home actions report accepted/changed states; physical completion depends on the 
 `system.run` is absent from the normal command catalog. **Trusted developer mode** is a local opt-in with an explanation: a shell runs under the app UID and can read app credentials. It is not sandboxed away from those credentials. Its output and execution time are bounded. Keep the mode off for normal household use.
 
 
-## Robot companion (fork)
+## Desktop companion (fork)
 
-Settings can show the FloatLayer robot as a floating companion (off by
-default, needs the overlay grant), wearing the owner's front-view artwork
-(cream round head, black face screen, glowing amber eyes, headphones). It
+Settings can show a floating companion (off by default, needs the
+overlay grant) wearing the owner's front-view artwork: a Saint Bernard
+puppy by default, or the cream-headed robot with headphones, chosen by
+a character switch that applies at once (fork.7). It
 is draggable, it pulses along during `speech.say`, and it startles awake
 when an alarm rings; idle float, blink squash, wave rock and pet bounce
 are transform animation over the still artwork. Its animation pauses
@@ -231,17 +232,17 @@ so no `screen.action` events are produced. `screen.status` still reports
 `rendered` (with `mode: "bubble"`) and `screen.shown` still fires. A
 `wake: true` card still turns the screen on: overlay windows stay behind
 the lock screen, so it shows a bubble-styled screen over it instead.
-Tapping the robot opens the full card behind the bubble while it is fresh,
+Tapping the companion opens the full card behind the bubble while it is fresh,
 otherwise the app. The bubble carries a × in its top corner to dismiss it
-at once (the card behind it is kept, so the robot tap still works); the
+at once (the card behind it is kept, so the companion tap still works); the
 wake bubble screen over the lock screen has the same ×, and tapping
 anywhere else there still closes it. The standby screen still keeps the
 latest card.
 
 With a doll Worker URL and token filled in under the companion settings
-(fork.6), tapping the robot — when no fresh card is behind the bubble —
+(fork.6), tapping the companion — when no fresh card is behind the bubble —
 opens an ask screen instead of the app: type or dictate a question, and
-the bubble shows the thinking state, then Muse's answer (tap the robot
+the bubble shows the thinking state, then Muse's answer (tap the companion
 for the full text; an optional switch reads answers aloud). The question
 goes to the owner's own Worker (`POST /v1/doll/ask`, then polling
 `/v1/doll/answer` for up to 180 seconds); the URL and token live only in
