@@ -300,6 +300,10 @@
     <!-- SettingsActivity: sections -->
     <string name="settings_home">Home Assistant</string>
     <string name="settings_mqtt">MQTT</string>
+    <string name="settings_doll">ロボットの相棒</string>
+    <string name="settings_doll_help">他のアプリの上に浮かぶ小さなロボットです。ドラッグでき、タップでなでて Muse を開けます。カードのタイトルを吹き出しに出し、読み上げに合わせて話し、アラームで驚いて起きます。オーバーレイ権限が必要です。</string>
+    <string name="doll_enabled">ロボットの相棒を表示</string>
+    <string name="doll_needs_overlay">先にオーバーレイ権限を許可してください（Device、Diagnostics &amp; setup）。</string>
     <string name="settings_privacy">イベントと高度なアクセス</string>
     <string name="settings_home_help">任意の設定です。ご自身の Home Assistant に接続します。状態を読み取るだけなら、アクションを許可する必要はありません。</string>
     <string name="settings_mqtt_help">任意の設定です。MQTT ブローカーに接続します。下で有効にしない限り、パブリッシュはオフのままです。</string>
