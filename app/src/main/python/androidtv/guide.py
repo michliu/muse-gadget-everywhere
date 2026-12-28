@@ -48,7 +48,7 @@ anything that depends on them.
   and takes one photo by itself, then closes. Use `auto` only when the user
   explicitly asked for an automatic photo; the camera indicator still shows.
   `facing` picks the lens: `"front"` by default, `"back"` for the rear camera;
-  and a `camera.captured` or `camera.failed` event reports the outcome.
+  and a camera.captured or camera.failed event reports the outcome.
 - A TV or tablet is often shared. Don't show or say private things on it
   unless asked to.
 
