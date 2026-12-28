@@ -217,9 +217,12 @@ Home actions report accepted/changed states; physical completion depends on the 
 ## Robot companion (fork)
 
 Settings can show the FloatLayer robot as a floating companion (off by
-default, needs the overlay grant). It is draggable, it moves its mouth
-during `speech.say`, and it startles awake when an alarm rings. Its
-animation pauses while the screen is off.
+default, needs the overlay grant), wearing the owner's front-view artwork
+(cream round head, black face screen, glowing amber eyes, headphones). It
+is draggable, it pulses along during `speech.say`, and it startles awake
+when an alarm rings; idle float, blink squash, wave rock and pet bounce
+are transform animation over the still artwork. Its animation pauses
+while the screen is off.
 
 While the companion is on, cards show only in its speech bubble — title
 plus multi-line text for at least 30 seconds (longer with `ttl_s`, capped)

@@ -7,6 +7,11 @@
   the lock screen): tap it to dismiss the bubble at once instead of
   waiting out its timer. Dismissing keeps the card behind the bubble, so
   tapping the robot still opens the full card while it is fresh.
+- The companion's look changes to the owner's front-view artwork (cream
+  round head, black face screen, glowing amber eyes, headphones): the
+  mood state machine is unchanged, with expressions now played as
+  transform animation — idle float, blink squash, wave rock, startle and
+  pet bounce, speech pulse, sleep tilt with Z's.
 
 ## 0.6.0-beta.1-fork.4 — unreleased (michliu fork)
 
