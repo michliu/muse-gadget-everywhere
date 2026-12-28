@@ -125,7 +125,7 @@ object DollOverlay {
         // consumes its own taps, so dismissing never pets or drags the robot.
         val closeView = TextView(app).apply {
             visibility = View.GONE
-            text = "×"
+            this.text = "×"
             contentDescription = "Close bubble"
             setTextColor(Color.rgb(0x5A, 0x67, 0x7D))
             textSize = 18f

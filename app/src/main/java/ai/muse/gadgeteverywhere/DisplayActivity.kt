@@ -108,7 +108,7 @@ class DisplayActivity : Activity(), MuseScreen {
         // Explicit × on the bubble's top corner; tapping anywhere else
         // still closes too.
         val close = TextView(this).apply {
-            text = "×"
+            this.text = "×"
             contentDescription = "Close bubble"
             setTextColor(Color.rgb(0x5A, 0x67, 0x7D))
             textSize = 20f
