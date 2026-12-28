@@ -13,12 +13,14 @@ import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CaptureRequest
 import android.media.ImageReader
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
 import android.util.Size
 import android.view.Surface
 import android.view.TextureView
+import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
 import org.json.JSONObject
@@ -48,6 +50,13 @@ class CameraActivity : Activity(), TextureView.SurfaceTextureListener {
     private var fittedTo = -1
     private var captured = ""
     private var previewOnly = false
+    private var auto = false
+    private var autoShot = false
+    private var autoDone = false
+    private var facing = "front"
+    private var actualFacing = "front"
+    private var facingFallback = false
+    private val autoTimeout = Runnable { autoFail("timeout") }
     @Volatile private var generation = 0
 
     override fun onCreate(state: Bundle?) {
@@ -55,6 +64,20 @@ class CameraActivity : Activity(), TextureView.SurfaceTextureListener {
         thread.start()
         worker = Handler(thread.looper)
         previewOnly = intent.getBooleanExtra(EXTRA_PREVIEW_ONLY, false)
+        auto = !previewOnly && autoRequested(intent)
+        facing = facingRequested(intent)
+        if (auto) {
+            // An automatic photo wakes the screen and shows over the lock
+            // screen, like a wake card; the camera indicator still shows.
+            if (Build.VERSION.SDK_INT >= 27) {
+                setTurnScreenOn(true)
+                setShowWhenLocked(true)
+            } else {
+                window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+            }
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            main.postDelayed(autoTimeout, 15_000)
+        }
         val (scroll, content) = Ui.screenFrame(this)
         content.addView(Ui.twoToneTitle(this, getString(R.string.camera_title), "", 28f))
         if (!previewOnly) content.addView(Ui.bodyText(this).apply { text = getString(R.string.camera_help) })
@@ -69,6 +92,11 @@ class CameraActivity : Activity(), TextureView.SurfaceTextureListener {
             // No button asks for the camera here, so the screen does.
             if (state == null && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(Manifest.permission.CAMERA), 1)
         } else addButtons(content)
+        if (auto && state == null && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            // Never auto-grant: the person at the device decides, and the
+            // timeout closes the screen if nobody does.
+            requestPermissions(arrayOf(Manifest.permission.CAMERA), 1)
+        }
         setContentView(scroll)
     }
 
@@ -87,6 +115,55 @@ class CameraActivity : Activity(), TextureView.SurfaceTextureListener {
         })
     }
 
+    private fun autoRequested(intent: android.content.Intent): Boolean =
+        try { JSONObject(intent.getStringExtra("request") ?: "{}").optBoolean("auto") } catch (_: Exception) { false }
+
+    private fun facingRequested(intent: android.content.Intent): String =
+        try { JSONObject(intent.getStringExtra("request") ?: "{}").optString("facing", "front").takeIf { it == "front" || it == "back" } ?: "front" } catch (_: Exception) { "front" }
+
+    /** Auto mode ends one way or another: a photo, or a camera.failed event. */
+    private fun autoFail(reason: String) {
+        if (!auto || autoDone) return
+        autoDone = true
+        main.removeCallbacks(autoTimeout)
+        DeviceBridge.current?.emit("camera.failed", JSONObject().put("reason", reason))
+        finish()
+    }
+
+    private fun scheduleAutoCapture() {
+        if (!auto || autoShot) return
+        // Let the preview and auto-exposure settle before the one shot.
+        main.postDelayed({
+            if (auto && !autoShot && active && camera != null && session != null) {
+                autoShot = true
+                capture()
+            }
+        }, 1_500)
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val newFacing = facingRequested(intent)
+        if (newFacing != facing) {
+            facing = newFacing
+            if (camera != null || opening) { closeCamera(); if (active) openCamera() }
+        }
+        if (!previewOnly && autoRequested(intent) && !auto) {
+            auto = true
+            if (Build.VERSION.SDK_INT >= 27) {
+                setTurnScreenOn(true)
+                setShowWhenLocked(true)
+            } else {
+                window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+            }
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            main.postDelayed(autoTimeout, 15_000)
+            if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(Manifest.permission.CAMERA), 1)
+            else if (session != null) scheduleAutoCapture() else openCamera()
+        }
+    }
+
     @SuppressLint("MissingPermission")
     private fun openCamera() {
         if (!active || opening || camera != null || !preview.isAvailable) return
@@ -94,8 +171,16 @@ class CameraActivity : Activity(), TextureView.SurfaceTextureListener {
         val requestGeneration = ++generation
         try {
             val manager = getSystemService(CameraManager::class.java)
-            val id = manager.cameraIdList.firstOrNull { manager.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_BACK }
+            val wanted = if (facing == "back") CameraCharacteristics.LENS_FACING_BACK else CameraCharacteristics.LENS_FACING_FRONT
+            val id = manager.cameraIdList.firstOrNull { manager.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) == wanted }
                 ?: manager.cameraIdList.firstOrNull() ?: error("No camera")
+            actualFacing = when (manager.getCameraCharacteristics(id).get(CameraCharacteristics.LENS_FACING)) {
+                CameraCharacteristics.LENS_FACING_FRONT -> "front"
+                CameraCharacteristics.LENS_FACING_BACK -> "back"
+                else -> "external"
+            }
+            facingFallback = actualFacing != facing
+            if (facingFallback) status.text = "Requested $facing camera unavailable; using $actualFacing camera."
             val info = manager.getCameraCharacteristics(id)
             orientation = info.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
             val map = requireNotNull(info.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP))
@@ -115,9 +200,9 @@ class CameraActivity : Activity(), TextureView.SurfaceTextureListener {
                             val file = DeviceBridge.workspaceFile(this@CameraActivity, relative)
                             file.parentFile?.mkdirs()
                             file.writeBytes(bytes)
-                            DeviceBridge.current?.emit("camera.captured", JSONObject().put("path", relative))
-                            runOnUiThread { captured = relative; status.text = getString(R.string.camera_saved, relative) }
-                        } catch (_: Exception) { runOnUiThread { status.setText(R.string.camera_failed) } }
+                            DeviceBridge.current?.emit("camera.captured", JSONObject().put("path", relative).put("facing", actualFacing).put("facing_fallback", facingFallback))
+                            runOnUiThread { captured = relative; status.text = getString(R.string.camera_saved, relative); if (auto && !autoDone) { autoDone = true; main.removeCallbacks(autoTimeout); finish() } }
+                        } catch (_: Exception) { runOnUiThread { status.setText(R.string.camera_failed); autoFail("save_failed") } }
                     }
                     } catch (_: IllegalStateException) { /* reader closed on pause */ }
                 }, worker)
@@ -141,15 +226,16 @@ class CameraActivity : Activity(), TextureView.SurfaceTextureListener {
                             try {
                                 val request = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply { addTarget(requireNotNull(surface)) }
                                 value.setRepeatingRequest(request.build(), null, worker)
-                            } catch (_: Exception) { runOnUiThread { status.setText(R.string.camera_failed) } }
+                                scheduleAutoCapture()
+                            } catch (_: Exception) { runOnUiThread { status.setText(R.string.camera_failed); autoFail("preview_failed") } }
                         }
-                        override fun onConfigureFailed(value: CameraCaptureSession) { runOnUiThread { status.setText(R.string.camera_failed) } }
+                        override fun onConfigureFailed(value: CameraCaptureSession) { runOnUiThread { status.setText(R.string.camera_failed); autoFail("configure_failed") } }
                     }, main)
                 }
                 override fun onDisconnected(device: CameraDevice) { device.close(); if (requestGeneration == generation) { camera = null; opening = false } }
-                override fun onError(device: CameraDevice, error: Int) { device.close(); if (requestGeneration == generation) { camera = null; opening = false; status.setText(R.string.camera_failed) } }
+                override fun onError(device: CameraDevice, error: Int) { device.close(); if (requestGeneration == generation) { camera = null; opening = false; status.setText(R.string.camera_failed); autoFail("camera_error") } }
             }, main)
-        } catch (_: Exception) { opening = false; status.setText(R.string.camera_failed) }
+        } catch (_: Exception) { opening = false; status.setText(R.string.camera_failed); autoFail("open_failed") }
     }
     private fun noAccess() = status.setText(if (previewOnly) R.string.selftest_camera_permission else R.string.camera_permission)
     private fun displayDegrees() = when (windowManager.defaultDisplay.rotation) { Surface.ROTATION_90 -> 90; Surface.ROTATION_180 -> 180; Surface.ROTATION_270 -> 270; else -> 0 }
@@ -166,14 +252,14 @@ class CameraActivity : Activity(), TextureView.SurfaceTextureListener {
             val rotation = displayDegrees()
             val request = device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {
                 addTarget(requireNotNull(reader).surface)
-                set(CaptureRequest.JPEG_ORIENTATION, (orientation - rotation + 360) % 360)
+                set(CaptureRequest.JPEG_ORIENTATION, if (actualFacing == "front") (orientation + rotation) % 360 else (orientation - rotation + 360) % 360)
             }
             requireNotNull(session).capture(request.build(), null, worker)
-        } catch (_: Exception) { status.setText(R.string.camera_failed) }
+        } catch (_: Exception) { status.setText(R.string.camera_failed); autoFail("capture_failed") }
     }
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(code, permissions, results)
-        if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED) openCamera() else noAccess()
+        if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED) openCamera() else { noAccess(); autoFail("permission_denied") }
     }
     override fun onResume() { super.onResume(); active = true; openCamera() }
     private fun closeCamera() {
@@ -189,7 +275,7 @@ class CameraActivity : Activity(), TextureView.SurfaceTextureListener {
         closeCamera()
         super.onStop()
     }
-    override fun onDestroy() { thread.quitSafely(); super.onDestroy() }
+    override fun onDestroy() { main.removeCallbacks(autoTimeout); thread.quitSafely(); super.onDestroy() }
     override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) { openCamera() }
     override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) { fitPreview() }
     /** Turning the device upside down changes neither the size nor the activity. */

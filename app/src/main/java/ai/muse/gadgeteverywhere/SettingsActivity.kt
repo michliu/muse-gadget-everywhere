@@ -130,6 +130,63 @@ class SettingsActivity : Activity() {
         toggle("notify_muse", R.string.notify_muse)
         toggle(LastCard.OFF, R.string.standby_no_card)
         toggle("developer", R.string.developer_mode)
+        section(R.string.settings_doll, R.string.settings_doll_help)
+        @android.annotation.SuppressLint("UseSwitchCompatOrMaterialCode")
+        val dollSwitch = Switch(this).apply {
+            text = getString(R.string.doll_enabled)
+            setTextColor(getColor(R.color.ink))
+            isChecked = config.optBoolean(ai.muse.gadgeteverywhere.doll.DollOverlay.KEY, false)
+            setPadding(0, 18, 0, 18)
+            tag = "doll_enabled"
+        }
+        dollSwitch.setOnCheckedChangeListener { _, on ->
+            // Applies at once, like Hey Muse; Save only carries the value over.
+            val stored = AppSettings.read(this@SettingsActivity)
+            stored.put(ai.muse.gadgeteverywhere.doll.DollOverlay.KEY, on)
+            try { AppSettings.write(this@SettingsActivity, stored) } catch (_: Exception) { }
+            if (on && !Settings.canDrawOverlays(this@SettingsActivity)) {
+                Toast.makeText(this@SettingsActivity, R.string.doll_needs_overlay, Toast.LENGTH_LONG).show()
+            }
+            ai.muse.gadgeteverywhere.doll.DollOverlay.refresh(this@SettingsActivity)
+        }
+        group.addView(dollSwitch)
+        // Character choice (fork.8): 3D puppy by default, 2D puppy or
+        // robot. Applies at once to the floating companion, no Save needed.
+        val characterLabel = Ui.bodyText(this, 15f).apply {
+            text = getString(R.string.doll_character)
+            setPadding(0, 18, 0, 0)
+        }
+        group.addView(characterLabel)
+        val characterGroup = RadioGroup(this).apply { tag = "doll_character" }
+        val characterOptions = listOf(
+            ai.muse.gadgeteverywhere.doll.DollOverlay.CHARACTER_DOG3D to R.string.doll_character_dog3d,
+            ai.muse.gadgeteverywhere.doll.DollOverlay.CHARACTER_DOG to R.string.doll_character_dog,
+            ai.muse.gadgeteverywhere.doll.DollOverlay.CHARACTER_ROBOT to R.string.doll_character_robot,
+        )
+        val currentCharacter = ai.muse.gadgeteverywhere.doll.DollOverlay.character(this)
+        characterOptions.forEach { (value, label) ->
+            characterGroup.addView(RadioButton(this).apply {
+                text = getString(label)
+                setTextColor(getColor(R.color.ink))
+                tag = value
+                isChecked = value == currentCharacter
+                setPadding(0, 12, 0, 12)
+            })
+        }
+        characterGroup.setOnCheckedChangeListener { groupView, checkedId ->
+            val value = groupView.findViewById<RadioButton>(checkedId)?.tag as? String
+                ?: return@setOnCheckedChangeListener
+            val stored = AppSettings.read(this@SettingsActivity)
+            stored.put(ai.muse.gadgeteverywhere.doll.DollOverlay.CHARACTER_KEY, value)
+            try { AppSettings.write(this@SettingsActivity, stored) } catch (_: Exception) { }
+            ai.muse.gadgeteverywhere.doll.DollOverlay.refresh(this@SettingsActivity)
+        }
+        group.addView(characterGroup)
+        // Ask Muse (fork.6): the owner's doll Worker. Both fields filled in
+        // means tapping the robot asks Muse; empty keeps tap-to-open-app.
+        field(ai.muse.gadgeteverywhere.doll.DollAsk.URL_KEY, R.string.doll_worker_url)
+        field(ai.muse.gadgeteverywhere.doll.DollAsk.TOKEN_KEY, R.string.doll_worker_token, true)
+        toggle(ai.muse.gadgeteverywhere.doll.DollAsk.TTS_KEY, R.string.doll_tts)
         section(R.string.settings_calls, R.string.settings_calls_help)
         toggle("call_full_duplex", R.string.call_full_duplex)
         toggle(IncomingCall.BLOCKED, R.string.incoming_block)
@@ -173,7 +230,7 @@ class SettingsActivity : Activity() {
                     if (automationKey.isNotEmpty()) result.put("automation_key", automationKey)
                     // Not in the form: as they are stored now, which may be newer than this screen.
                     val stored = AppSettings.read(this@SettingsActivity)
-                    for (key in listOf(WakeWord.SWITCH, WakeWord.SENSITIVITY)) stored.opt(key)?.let { result.put(key, it) }
+                    for (key in listOf(WakeWord.SWITCH, WakeWord.SENSITIVITY, ai.muse.gadgeteverywhere.doll.DollOverlay.KEY, ai.muse.gadgeteverywhere.doll.DollOverlay.CHARACTER_KEY)) stored.opt(key)?.let { result.put(key, it) }
                     val port = result.optString("mqtt_port")
                     if (port.isNotEmpty() && (port.toIntOrNull() ?: 0) !in 1..65535) {
                         Toast.makeText(this@SettingsActivity, R.string.invalid_port, Toast.LENGTH_LONG).show()

@@ -12,6 +12,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.provider.Settings
 import android.speech.SpeechRecognizer
 import com.google.android.gms.tasks.Tasks
@@ -19,6 +20,7 @@ import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
+import ai.muse.gadgeteverywhere.doll.DollOverlay
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -43,7 +45,7 @@ class DeviceBridge(context: Context) {
 
     /** A card that came while something rang. It waits, because on a TV covering the alarm's or the call's screen counts as an answer to it. */
     private var heldCard: JSONObject? = null
-    private val ringChanged: () -> Unit = { showHeld() }
+    private val ringChanged: () -> Unit = { if (Ringer.ringing.isNotEmpty()) DollOverlay.alarm(); showHeld() }
 
     init { current = this; Alarms.tellMissed(app) }
 
@@ -120,14 +122,59 @@ class DeviceBridge(context: Context) {
         Ringer.observe(ringChanged); IncomingCall.observe(ringChanged); CallSession.observe(ringChanged)
     }
 
+    /** Bubble display time: the card's ttl, at least 30 s, capped so it cannot sit for hours. */
+    private fun bubbleMs(request: JSONObject, capMs: Long): Long {
+        val ttlMs = if (request.has("ttl_s")) request.optLong("ttl_s") * 1000 else 30_000
+        return ttlMs.coerceIn(30_000, capMs)
+    }
+
+    /**
+     * Bubble mode (fork.4): the companion is on, so the card is only its
+     * bubble. Overlay windows stay behind the lock screen, so a wake card
+     * uses a bubble-styled DisplayActivity that can show over it; the
+     * overlay bubble is set too, for after the unlock.
+     */
+    private fun showBubble(request: JSONObject) {
+        museScreen.get()?.closeMuseScreen()
+        DollOverlay.cardBubble(app, request, bubbleMs(request, 300_000))
+        if (request.optBoolean("wake")) {
+            wakeScreen()
+            open(DisplayActivity::class.java, JSONObject(request.toString())
+                .put("mode", "bubble").put("bubble_ms", bubbleMs(request, 120_000)))
+        } else {
+            screen = JSONObject().put("state", "rendered").put("mode", "bubble")
+                .put("job_id", request.getString("job_id"))
+                .put("title", request.optString("title")).put("text", request.optString("text"))
+            emit("screen.shown", JSONObject().put("job_id", request.getString("job_id")))
+        }
+    }
+
     /** After the ringing, or after the call if that is how it ended: only a TV's call screen shows a card itself. */
     private fun showHeld() {
         val card = heldCard ?: return
         if (ringing()) return
+        if (DollOverlay.bubbleMode(app)) {
+            hold(null)
+            try { showBubble(card) } catch (_: IllegalArgumentException) { screen = JSONObject().put("state", "hidden") }
+            return
+        }
         val shown = CallActivity.offerCard(card)
         if (!shown && CallSession.isActive()) return
         hold(null)
-        if (!shown) try { open(DisplayActivity::class.java, card) } catch (_: IllegalArgumentException) { screen = JSONObject().put("state", "hidden") }
+        if (!shown) try {
+            if (card.optBoolean("wake")) wakeScreen()
+            open(DisplayActivity::class.java, card)
+        } catch (_: IllegalArgumentException) { screen = JSONObject().put("state", "hidden") }
+    }
+
+    /** A wake card turns the display on even when the activity already exists behind the lock screen. */
+    private fun wakeScreen() {
+        val power = app.getSystemService(Context.POWER_SERVICE) as PowerManager
+        @Suppress("DEPRECATION")
+        power.newWakeLock(
+            PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP or PowerManager.ON_AFTER_RELEASE,
+            "musegadget:card-wake",
+        ).acquire(15_000)
     }
 
     fun canPresent(): Boolean = GadgetApplication.visibleActivity.get() != null || Settings.canDrawOverlays(app)
@@ -202,15 +249,23 @@ class DeviceBridge(context: Context) {
             if (request.has("ttl_s")) require(request.getInt("ttl_s") in 1..86400) { "ttl_s must be 1..86400" }
             if (request.has("image")) resourceUri(app, request.getString("image"))
             val waits = ringing()
+            val bubble = DollOverlay.bubbleMode(app)
             if (waits) {
                 require(canPresent()) { "Open the app or grant overlay access to show this screen" }
                 hold(request)
                 screen = JSONObject().put("state", "waiting").put("job_id", request.getString("job_id"))
-            } else if (!CallActivity.offerCard(request)) open(DisplayActivity::class.java, request)
+            } else if (bubble) {
+                showBubble(request)
+            } else if (!CallActivity.offerCard(request)) {
+                require(canPresent()) { "Open the app or grant overlay access to show this screen" }
+                if (request.optBoolean("wake")) wakeScreen()
+                open(DisplayActivity::class.java, request)
+            }
             LastCard.keep(request)
+            if (!bubble) DollOverlay.card(request.optString("title"), request.optString("text"))
             JSONObject().put("state", if (waits) "waiting" else "requested").put("job_id", request.getString("job_id"))
         }
-        "screen.clear" -> { LastCard.clear(); hold(null); museScreen.get()?.closeMuseScreen(); screen = JSONObject().put("state", "hidden"); screen }
+        "screen.clear" -> { LastCard.clear(); DollOverlay.clearBubble(); hold(null); museScreen.get()?.closeMuseScreen(); screen = JSONObject().put("state", "hidden"); screen }
         "screen.status" -> JSONObject(screen.toString())
         "media.play" -> {
             quiet()
@@ -221,7 +276,7 @@ class DeviceBridge(context: Context) {
         }
         "media.control" -> media.control(params)
         "media.status" -> media.status()
-        "speech.say" -> media.speak(params)
+        "speech.say" -> { DollOverlay.speech(params.optString("text")); media.speak(params) }
         "speech.status" -> media.speechStatus()
         "speech.stop" -> media.stopSpeech()
         "voice.listen" -> {
@@ -234,8 +289,12 @@ class DeviceBridge(context: Context) {
         "camera.capture" -> {
             quiet()
             require(app.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) { "No camera on this device" }
-            open(CameraActivity::class.java)
-            JSONObject().put("state", "awaiting_user")
+            val auto = params.optBoolean("auto")
+            val facing = params.optString("facing", "front")
+            require(facing == "front" || facing == "back") { "facing must be front or back" }
+            if (auto) wakeScreen()
+            open(CameraActivity::class.java, JSONObject().put("auto", auto).put("facing", facing))
+            JSONObject().put("state", if (auto) "auto_capturing" else "awaiting_user").put("facing", facing)
         }
         "alarm.set" -> alarmSet(Alarms.setAlarm(app, params.getString("time"), strings(params.optJSONArray("days")), params.optString("label")))
         "timer.set" -> alarmSet(Alarms.setTimer(app, params.getInt("seconds"), params.optString("label")))

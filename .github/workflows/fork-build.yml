@@ -1,0 +1,91 @@
+name: fork-build
+
+# Fork-only: build the modern-runtime debug APK for device testing.
+on:
+  push:
+    branches: [feat/screen-show-wake]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-modern:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Android SDK
+        run: |
+          echo "ANDROID_HOME=/usr/local/lib/android/sdk" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=/usr/local/lib/android/sdk" >> $GITHUB_ENV
+          yes | /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null 2>&1 || true
+
+      - name: Native build tools
+        run: /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager --install "ndk;28.2.13676358" "cmake;3.22.1" >/dev/null
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/muse-gadget-native
+          key: native-sources-${{ hashFiles('scripts/build_native.py') }}
+
+      - name: Script tests
+        run: python3 -m unittest discover -s scripts -p 'test_*.py'
+
+      - uses: gradle/actions/setup-gradle@v3
+
+      # Stable fork signing key from secrets, so fork updates install over
+      # earlier fork builds. The keystore never enters the repository.
+      - name: Decode fork signing key
+        env:
+          FORK_KEYSTORE_B64: ${{ secrets.FORK_KEYSTORE_B64 }}
+        run: |
+          printf '%s' "$FORK_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/fork-signing.p12"
+          echo "MUSE_FORK_STORE=$RUNNER_TEMP/fork-signing.p12" >> $GITHUB_ENV
+
+      - name: Compile and lint Android runtime
+        env:
+          MUSE_FORK_STORE_PASSWORD: ${{ secrets.FORK_KEYSTORE_PASSWORD }}
+          MUSE_FORK_KEY_ALIAS: ${{ secrets.FORK_KEY_ALIAS }}
+          MUSE_FORK_KEY_PASSWORD: ${{ secrets.FORK_KEY_PASSWORD }}
+        run: ./gradlew -PmodernRuntime=true :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug --no-daemon
+
+      - name: Verify packaged trust store and native alignment
+        run: |
+          python scripts/check_apk.py app/build/outputs/apk/debug/app-debug.apk --require-libs libmuse_wakeword.so,libopus.so
+          python scripts/check_apk.py app/build/outputs/apk/debug/app-debug.apk --require-16k --require-libs libmuse_wakeword.so,libopus.so
+
+      - name: Python overlay tests
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libopus0
+          python3 -m pip install -q pytest==8.3.4 cryptography==42.0.8 websockets==17.2 paho-mqtt==2.1.0
+          python3 -m pip install -q --no-deps ./vendor/muse-gadget-sdk/linux
+          PYTHONPATH=app/src/main/python:vendor/muse-gadget-sdk/linux/src \
+            python3 -m pytest app/src/main/python/androidtv/tests/ -q
+
+      - name: Package development APK and checksum
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/muse-gadget-modern-debug.apk
+          cd dist
+          sha256sum *.apk > SHA256SUMS
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: muse-gadget-modern-debug
+          path: |
+            dist/muse-gadget-modern-debug.apk
+            dist/SHA256SUMS
+          retention-days: 14
+          if-no-files-found: error

@@ -6,7 +6,7 @@ The same validated command interface serves Muse, **Device controls**, and local
 
 | Command | Parameters | Observed outcome |
 |---|---|---|
-| `screen.show` | Optional `title`, `text`, `image`, `buttons: [{id,label}]`, `ttl_s` | Requested job; `screen.status` confirms rendering and image completion |
+| `screen.show` | Optional `title`, `text`, `image`, `buttons: [{id,label}]`, `ttl_s`, `wake` | Requested job; `screen.status` confirms rendering and image completion |
 | `screen.clear`, `screen.status` | None | Hidden/rendered state of this app's screen |
 | `media.play` | `url`; optional `queue`, `subtitle`, `mime`, `title` | Native player job, then `media.status` shows playing/buffering/error |
 | `media.control` | `action`: pause/resume/stop/next/previous/seek/volume; `value` for seek seconds or volume 0–1 | Observed player state, position and queue index |
@@ -15,6 +15,8 @@ The same validated command interface serves Muse, **Device controls**, and local
 | `speech.stop`, `speech.status` | None | Installed engine and utterance state |
 
 Native playback works without a Cast receiver. HLS, DASH, normal media files, VTT/SRT subtitles, queues, seeking, audio focus and Android MediaSession are supported; DRM provisioning is not implemented. Codecs depend on the device. MediaSession controls this app's player, not arbitrary apps.
+
+A card does not turn the screen on by itself: sent to a sleeping, locked phone it renders behind the lock screen and waits. With `"wake": true` the card turns the screen on and shows over the lock screen, like an alarm screen; it still needs the overlay exemption to open from the background. The default is `false`.
 
 `screen.show`, `media.play`, `tv.launch`, camera and voice screens need a visible app or Android's overlay exemption. `tv.launch` reports **dispatched**: Android does not provide confirmation that another app rendered successfully. HTTP(S) URLs and installed package names are accepted; arbitrary `intent://` URIs are rejected.
 
@@ -76,7 +78,7 @@ Cast commands are serialized. Play/pause/stop and volume require receiver state 
 
 ## Camera, OCR and push-to-talk
 
-`camera.capture` opens a visible camera screen. The user grants permission and taps **Take photo**; the JPEG is stored beneath `workspace/camera/`. `vision.analyze` accepts a workspace image `path` and `mode` (`text`, `barcode`, `both`). OCR and barcode models are bundled and run on device. Images are not uploaded by these commands. OCR supports Chinese and Latin text; this is not a general image-captioning model.
+`camera.capture` opens a visible camera screen. The user grants permission and taps **Take photo**; the JPEG is stored beneath `workspace/camera/`. With `"auto": true` (fork addition, only when the user asked for an automatic photo) the screen wakes over the lock screen, takes one photo by itself once the preview settles, and closes; the camera indicator still shows, permission is never auto-granted, and the outcome arrives as a `camera.captured` or `camera.failed` event. `"facing"` selects the lens, `"front"` by default or `"back"`; if the requested lens is missing, any available camera is used and the event names the lens actually used. Front-camera JPEGs are saved unmirrored, as others see the scene. `vision.analyze` accepts a workspace image `path` and `mode` (`text`, `barcode`, `both`). OCR and barcode models are bundled and run on device. Images are not uploaded by these commands. OCR supports Chinese and Latin text; this is not a general image-captioning model.
 
 `voice.listen` opens a visible push-to-talk screen. Recording begins only after the user taps **Listen** and grants microphone access. On-device recognition is offered only when Android reports it available. The other speech engine may send audio to its provider, as stated on screen. Review/edit the transcript before sending it to Muse. Sending it also creates the local event `voice.text`, so a scene can confirm it at once. Local phrases pause/resume/stop (English or Chinese) or `scene NAME` invoke the local player/scenes. This screen does not listen for a wake phrase; [Hey Muse](#hey-muse) does. [When the microphone is on](SECURITY.md#when-the-microphone-is-on) lists every use of it.
 
@@ -210,3 +212,43 @@ Home actions report accepted/changed states; physical completion depends on the 
 `device.health` reads available system health. `device.status` shows the connection, event delivery states and recent command outcomes. Failed event delivery records a short HTTP status or exception class in `last_error`, without storing the server response body. Events target a stable UUID side-chat per device. The bounded command audit stores names, success flags and durations, not command parameters or output. Event bodies may contain transcript or configured home state, so treat them as user data.
 
 `system.run` is absent from the normal command catalog. **Trusted developer mode** is a local opt-in with an explanation: a shell runs under the app UID and can read app credentials. It is not sandboxed away from those credentials. Its output and execution time are bounded. Keep the mode off for normal household use.
+
+
+## Desktop companion (fork)
+
+Settings can show a floating companion (off by default, needs the
+overlay grant). The character picker offers the owner's 3D Saint
+Bernard puppy (the default since fork.8: a transparent WebView running
+three.js over a bundled textured GLB, fully offline), the 2D puppy
+artwork, or the cream-headed robot with headphones, applying at once.
+It is draggable, it moves along during `speech.say` (raised-paw wave
+for cards, thinking head tilt while an ask is out), and it startles
+awake when an alarm rings; the 2D characters keep their transform
+animation over the still artwork. Animation and 3D rendering pause
+while the screen is off, and a 3D load failure falls back to the 2D
+puppy with a bubble note. The lock-screen wake bubble screen keeps the
+2D artwork so it appears instantly over the keyguard.
+
+While the companion is on, cards show only in its speech bubble — title
+plus multi-line text for at least 30 seconds (longer with `ttl_s`, capped)
+— and the full card screen never opens; buttons and images are not shown,
+so no `screen.action` events are produced. `screen.status` still reports
+`rendered` (with `mode: "bubble"`) and `screen.shown` still fires. A
+`wake: true` card still turns the screen on: overlay windows stay behind
+the lock screen, so it shows a bubble-styled screen over it instead.
+Tapping the companion opens the full card behind the bubble while it is fresh,
+otherwise the app. The bubble carries a × in its top corner to dismiss it
+at once (the card behind it is kept, so the companion tap still works); the
+wake bubble screen over the lock screen has the same ×, and tapping
+anywhere else there still closes it. The standby screen still keeps the
+latest card.
+
+With a doll Worker URL and token filled in under the companion settings
+(fork.6), tapping the companion — when no fresh card is behind the bubble —
+opens an ask screen instead of the app: type or dictate a question, and
+the bubble shows the thinking state, then Muse's answer (tap the companion
+for the full text; an optional switch reads answers aloud). The question
+goes to the owner's own Worker (`POST /v1/doll/ask`, then polling
+`/v1/doll/answer` for up to 180 seconds); the URL and token live only in
+the app's private settings. With the fields empty, tapping opens the app
+as before.

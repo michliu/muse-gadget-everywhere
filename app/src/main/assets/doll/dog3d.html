@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>3d dog</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<style>html,body{margin:0;padding:0;background:transparent;overflow:hidden}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./three.module.min.js","three/addons/":"./addons/"}}</script>
+</head>
+<body>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+// 3D 小狗（2.21.0）：使用者 Meshy 生成聖伯納幼犬 GLB（無貼圖版）經 Hunyuan3D paint 補 PBR 貼圖、
+// 程式化四足骨骼（root/spine/chest/head/ears/4 legs/tail）＋權重烘進 GLB，three.js SkinnedMesh 驅動。
+// 與 doll.html/robot.html/dog.html 共用 window.doll bridge。
+const q=new URLSearchParams(location.search);
+const SHOT=['mood','pose','walk','lay','touch','gaze','gesture','wake','dizzy','held','view'].some(k=>q.get(k)!==null);
+function reportError(m){if(window.Android&&Android.error)Android.error(String(m));}
+window.addEventListener('error',e=>reportError('JS: '+(e.message||e.type)));
+
+const state={mood:'neutral',moodUntil:0,walking:false,walkDir:1,paused:false,
+  speakAmp:0,speakUntil:0,dragging:false,dragVelX:0,dragVelY:0,lean:0,leanVel:0,
+  pose:null,petUntil:0,touchReact:null,gazeX:0,gazeY:0,gazeTX:0,gazeTY:0,gazeUntil:0,
+  idleStage:0,yawnStart:0,gesture:null,listening:false,listenBlend:0,thinkWait:0,thinkSit:false,
+  peek:null,wakeStart:0,vitals:{mood:.55,energy:.7,bored:.3},sitBlend:0,
+  sq:0,sqVel:0,pressHeld:false,held:false,heldBlend:0,bounceStart:0,bounceAmp:0,
+  tapCount:0,tapLast:0,dizzyUntil:0,lastGX:0,lastGY:0,wiggleAt:performance.now()+9000,wiggleStart:0,
+  walkBlend:0,yaw:0};
+const POSES={wave:2600,dance:5200,stretch:3400,sit:3800,squat:2600,heart:2800,bow:2600,spin:2600,yawn:3000,look:3400,circle:6000};
+function startPose(name){if(!POSES[name])name=['wave','dance','stretch','heart','bow','spin','look'][Math.floor(Math.random()*7)];
+  state.pose={name,start:performance.now(),dur:POSES[name]};
+  if(name==='wave'||name==='heart')bounce(.06);}
+function bounce(amp){state.bounceStart=performance.now();state.bounceAmp=amp;}
+function tapCombo(){const now=performance.now();
+  state.tapCount=(now-state.tapLast<950)?state.tapCount+1:1;state.tapLast=now;
+  if(state.tapCount===2){state.mood='happy';state.moodUntil=now+2600;state.petUntil=now+900;bounce(.15);}
+  else if(state.tapCount>=3){state.dizzyUntil=now+1700;state.tapCount=0;
+    state.mood='shy';state.moodUntil=now+2600;state.sqVel-=1.1;}}
+
+window.doll={
+  setMood(m,ms){state.mood=m;state.moodUntil=performance.now()+(ms||3000);
+    if(m==='thinking'){state.thinkWait=0;state.thinkSit=false;}
+    else if(state.thinkWait){state.thinkWait=0;state.thinkSit=false;state.yawnStart=0;}},
+  setVitals(m,e,b){const c=v=>Math.max(0,Math.min(1,v));state.vitals={mood:c(m),energy:c(e),bored:c(b)};},
+  setListening(on){state.listening=!!on;},
+  thinkingWait(name){state.thinkWait++;
+    if(name==='sit'){state.thinkSit=true;state.pose=null;}
+    else if(name==='yawn'){state.thinkSit=true;state.yawnStart=performance.now();}
+    else{state.thinkSit=false;startPose(name==='shoe'?'look':(name||'look'));}},
+  setWalking(w,dir){state.walking=!!w;state.walkDir=dir>=0?1:-1;},
+  peek(dir){if(state.dragging)return;state.peek={dir:dir>=0?1:-1,start:performance.now()};
+    state.mood='happy';state.moodUntil=performance.now()+2200;},
+  wave(){startPose('wave');},
+  pet(){state.petUntil=performance.now()+900;state.mood=Math.random()<.5?'happy':'shy';
+    state.moodUntil=performance.now()+2600;bounce(.11);tapCombo();},
+  press(on){state.pressHeld=!!on;if(!on&&!state.dragging)state.sqVel+=1.4;},
+  setHeld(on){state.held=!!on;if(on){state.mood='shy';state.moodUntil=performance.now()+3000;}},
+  setSpeaking(a){state.speakAmp=Math.max(0,Math.min(1,a));state.speakUntil=performance.now()+600;},
+  setDragging(d){const was=state.dragging;state.dragging=!!d;
+    if(d){state.mood='surprised';state.moodUntil=performance.now()+1500;}
+    else if(was)state.sqVel+=1.6;},
+  setDragVelocity(vx,vy){state.dragVelX=Math.max(-1,Math.min(1,vx));state.dragVelY=Math.max(-1,Math.min(1,vy||0));},
+  setPaused(p){state.paused=!!p;if(!p)startLoop();},
+  playPose(name){startPose(name||'');},
+  touch(zone){state.touchReact={zone,start:performance.now()};
+    state.mood=zone==='face'?'shy':'happy';state.moodUntil=performance.now()+2400;bounce(.08);tapCombo();},
+  lookAt(x,y,ms){state.gazeTX=Math.max(-1,Math.min(1,x));state.gazeTY=Math.max(-1,Math.min(1,y));
+    state.lastGX=state.gazeTX;state.lastGY=state.gazeTY;state.gazeUntil=performance.now()+(ms||2000);},
+  lookIdle(){state.gazeUntil=0;},
+  idleStage(s){state.idleStage=s;if(s===3)state.yawnStart=performance.now();},
+  gesture(name){if(['wave','bow','heart','dance'].includes(name))startPose(name);
+    else{state.gesture={name,start:performance.now()};state._jumpBounced=false;}},
+  wake(){state.wakeStart=performance.now();state.mood='happy';state.moodUntil=performance.now()+5200;bounce(.1);},
+};
+
+// ---------- 場景 ----------
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));
+renderer.setSize(innerWidth,innerHeight);
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.12;
+document.body.appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(32,innerWidth/innerHeight,.1,50);
+// 2.21.2 修寬度裁切：view 加寬至 200dp（aspect .87）＋相機後退，可視寬約 2.33，
+// 側面身長 1.91 與走路/跳舞/彈性拉伸皆完整入畫
+camera.position.set(0,.18,4.65);camera.lookAt(0,-.05,0);
+scene.add(new THREE.HemisphereLight(0xfff4e6,0x8a97a8,1.25));
+const key=new THREE.DirectionalLight(0xffffff,2.0);key.position.set(2.2,3.2,3.4);scene.add(key);
+const fill=new THREE.DirectionalLight(0xdfeaff,.55);fill.position.set(-2.4,1.2,2.2);scene.add(fill);
+const rim=new THREE.DirectionalLight(0xffe2b8,.8);rim.position.set(-1.5,2.4,-2.6);scene.add(rim);
+
+// 接觸陰影
+const shadow=new THREE.Mesh(new THREE.CircleGeometry(.62,40),
+  new THREE.MeshBasicMaterial({color:0x14100c,transparent:true,opacity:.17,depthWrite:false}));
+shadow.rotation.x=-Math.PI/2;shadow.position.y=-.845;shadow.scale.set(1,.62,1);scene.add(shadow);
+// Zzz
+const zzzCanvas=document.createElement('canvas');zzzCanvas.width=zzzCanvas.height=128;
+const zc=zzzCanvas.getContext('2d');zc.font='700 92px sans-serif';zc.fillStyle='#8fb7ff';
+zc.textAlign='center';zc.textBaseline='middle';zc.fillText('Z',64,68);
+const zzz=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(zzzCanvas),transparent:true,opacity:0,depthWrite:false}));
+zzz.scale.set(.34,.34,1);zzz.position.set(.62,.78,.3);scene.add(zzz);
+
+const root=new THREE.Group();scene.add(root);
+const bones={};let model=null;
+new GLTFLoader().load('dog3d.glb',gltf=>{
+  model=gltf.scene;
+  model.traverse(o=>{
+    if(o.isBone)bones[o.name]=o;
+    if(o.isMesh){o.frustumCulled=false;
+      if(o.material){o.material.roughness=.92;o.material.metalness=0;}}
+  });
+  // 模型高約 1.52、長 1.91，腳底 y=-0.76；整體下移置中
+  model.position.y=-.06;
+  root.add(model);
+  if(window.Android&&Android.ready)Android.ready();
+},undefined,err=>reportError('GLB: '+(err&&err.message||err)));
+
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const easeIO=p=>p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;
+function bone(name,rx,ry,rz){const b=bones[name];if(b)b.rotation.set(rx||0,ry||0,rz||0);}
+
+// ---------- 動畫迴圈（30fps、睡覺 10fps 省電） ----------
+let rafId=0,lastT=0,lastDraw=0;
+function startLoop(){if(!rafId){lastT=performance.now();rafId=requestAnimationFrame(frame);}}
+function frame(now){
+  rafId=0;
+  if(state.paused)return;
+  const sleeping=state.mood==='sleeping'&&now<state.moodUntil;
+  const minGap=sleeping?100:33;
+  if(now-lastDraw<minGap&&!SHOT){rafId=requestAnimationFrame(frame);return;}
+  const dt=Math.min(.05,(now-lastT)/1000||.016);lastT=now;lastDraw=now;
+  step(now,dt,sleeping);
+  renderer.render(scene,camera);
+  rafId=requestAnimationFrame(frame);
+}
+
+function step(now,dt,sleeping){
+  const t=now/1000;
+  const mood=(now<state.moodUntil)?state.mood:'neutral';
+  const amp=.78+state.vitals.mood*.34;
+  let x=0,y=0,yaw=0,pitch=0,roll=0,sx=1,sy=1,sz=1;
+  // 骨骼目標（每幀重設）
+  let headX=0,headY=0,headZ=0,earL=0,earR=0,spineX=0,chestX=0;
+  let legFL=0,legFR=0,legBL=0,legBR=0,tailY=0,tailX=0;
+  let wagSpeed=sleeping?.8:3.2,wagAmp=sleeping?.12:.5;
+  if(mood==='happy'){wagSpeed=7;wagAmp=.8;}
+  if(state.pose&&(state.pose.name==='dance'||state.pose.name==='heart')){wagSpeed=9;wagAmp=.9;}
+
+  // 呼吸
+  const br=sleeping?Math.sin(t*1.1)*.02:Math.sin(t*2.2)*.011*(0.6+state.vitals.energy*.6);
+  sy+=br;sx-=br*.5;chestX+=br*1.4;
+
+  // 視線跟手指（頭轉向）
+  const gazeOn=now<state.gazeUntil;
+  const gxT=gazeOn?state.gazeTX:(now-state.gazeUntil<2600?state.lastGX*.45:0);
+  const gyT=gazeOn?state.gazeTY:0;
+  state.gazeX+=(gxT-state.gazeX)*Math.min(1,dt*7);
+  state.gazeY+=(gyT-state.gazeY)*Math.min(1,dt*7);
+  if(!sleeping){headY+=state.gazeX*.55*amp;headX+=state.gazeY*.3;}
+
+  // 待機小晃
+  if(!sleeping&&!state.walking&&!state.pose&&now>state.wiggleAt){
+    state.wiggleStart=now;state.wiggleAt=now+9000+Math.random()*9000;}
+  if(state.wiggleStart){const p=(now-state.wiggleStart)/900;
+    if(p>=1)state.wiggleStart=0;else{roll+=Math.sin(p*Math.PI*2)*.04*Math.sin(p*Math.PI)*amp;
+      earL+=Math.sin(p*Math.PI*4)*.12;earR-=Math.sin(p*Math.PI*4)*.12;}}
+
+  // 閒置鏈 / 坐 / 睡（趴下縮小，不側躺）
+  const wantSit=state.idleStage>=2||state.thinkSit||(state.pose&&state.pose.name==='sit')||
+    (state.pose&&state.pose.name==='wave');
+  state.sitBlend+=((wantSit?1:0)-state.sitBlend)*Math.min(1,dt*3.2);
+  const sit=state.sitBlend;
+  if(state.idleStage===1&&!state.pose&&!sleeping)headY+=Math.sin(t*.9)*.5*amp;
+  if(sit>0){ // 坐下：臀部下沉、脊椎直立、後腿摺、前腿直、頭抬
+    y-=sit*.20;pitch-=sit*.13;spineX-=sit*.16;chestX-=sit*.12;headX-=sit*.10;
+    legBL+=sit*1.05;legBR+=sit*1.05;tailX+=sit*.3;
+  }
+  if(sleeping){y-=.16;sy-=.05;sx+=.03;headX+=.62;headZ+=.14;spineX+=.14;
+    legFL+=.5;legFR+=.5;legBL+=.5;legBR+=.5;earL+=.18;earR-=.18;}
+  const yawning=(state.yawnStart&&now-state.yawnStart<3000)||(state.pose&&state.pose.name==='yawn');
+  if(yawning){const st=(state.pose&&state.pose.name==='yawn')?state.pose.start:state.yawnStart;
+    const p=((now-st)%3000)/3000,e=Math.sin(Math.min(1,p)*Math.PI);
+    headX-=e*.55;earL+=e*.25;earR-=e*.25;y+=e*.03;}
+
+  // 心情
+  if(mood==='happy'&&!state.walking){y+=Math.abs(Math.sin(t*6.5))*.045*amp;headZ+=Math.sin(t*6.5)*.06;}
+  else if(mood==='shy'){headX+=.34;headY+=.3;earL+=.3;earR-=.3;sx*=.97;sy*=.97;}
+  else if(mood==='thinking'){headZ+=.42+Math.sin(t*1.6)*.07;headX+=.12;earL+=.15;}
+  else if(mood==='surprised'){headX-=.3;earL-=.35;earR+=.35;sy+=.04;sx-=.02;}
+  else if(mood==='sad'){headX+=.45;earL+=.4;earR-=.4;sy-=.04;y-=.03;wagAmp=.08;wagSpeed=1;}
+
+  state.listenBlend+=((state.listening?1:0)-state.listenBlend)*Math.min(1,dt*5);
+  headX-=state.listenBlend*.18;earL-=state.listenBlend*.3;earR+=state.listenBlend*.3;
+
+  // 走路：對角步態 FL+BR / FR+BL、身體起伏搖擺、尾巴搖、耳朵彈
+  state.walkBlend+=((state.walking&&!sleeping?1:0)-state.walkBlend)*Math.min(1,dt*5);
+  const wb=state.walkBlend;
+  if(wb>0.01){
+    const ph=t*8.4;
+    legFL+=Math.sin(ph)*.62*wb*amp;legBR+=Math.sin(ph)*.62*wb*amp;
+    legFR+=Math.sin(ph+Math.PI)*.62*wb*amp;legBL+=Math.sin(ph+Math.PI)*.62*wb*amp;
+    y+=Math.abs(Math.sin(ph))*.05*wb;roll+=Math.sin(ph)*.045*wb;
+    headX+=Math.sin(ph*2)*.05*wb;earL+=Math.sin(ph*2)*.14*wb;earR-=Math.sin(ph*2)*.14*wb;
+    yaw+=state.walkDir*.62*wb; // 朝行進方向側身
+  }
+
+  // 說話點頭
+  if(now<state.speakUntil){const a=.35+state.speakAmp*.85;
+    headX+=Math.sin(t*11)*.07*a;headZ+=Math.sin(t*5.5)*.04*a;}
+
+  // 姿態
+  if(state.pose){
+    const p=(now-state.pose.start)/state.pose.dur;
+    if(p>=1)state.pose=null;
+    else{
+      const e=Math.sin(p*Math.PI),n=state.pose.name;
+      if(n==='wave'){legFR-=e*2.0;legFR+=Math.sin(p*Math.PI*8)*.35*e;headZ+=e*.18;} // 坐著舉前腳揮
+      else if(n==='dance'){const ph=p*Math.PI*8;
+        y+=Math.abs(Math.sin(ph))*.09*e*amp;roll+=Math.sin(ph)*.13*e*amp;
+        yaw+=Math.sin(ph*.5)*.5*e;legFL-=Math.max(0,Math.sin(ph))*.9*e;
+        legFR-=Math.max(0,-Math.sin(ph))*.9*e;headZ+=Math.sin(ph)*.12*e;}
+      else if(n==='stretch'||n==='bow'){const ee=easeIO(Math.min(1,p*1.2));
+        pitch+=ee*.34;y-=ee*.13;legFL+=ee*.55;legFR+=ee*.55;headX+=ee*.3;
+        tailX-=ee*.5;spineX+=ee*.2;} // 前身下壓、屁股翹（play bow）
+      else if(n==='squat'){y-=e*.16;sy-=e*.08;sx+=e*.05;
+        legFL+=e*.7;legFR+=e*.7;legBL+=e*.7;legBR+=e*.7;}
+      else if(n==='heart'){y+=e*.12*amp;legFL-=e*.8;legFR-=e*.8;headX-=e*.25;}
+      else if(n==='spin'){yaw+=p*Math.PI*2;y+=e*.07;}
+      else if(n==='look'){headY+=Math.sin(p*Math.PI*2.2)*.65*e;}
+      else if(n==='circle'){x+=Math.sin(p*Math.PI*2)*.22;y+=Math.abs(Math.cos(p*Math.PI*2))*.05;
+        yaw+=Math.cos(p*Math.PI*2)*.7;
+        const ph=t*8.4;legFL+=Math.sin(ph)*.55;legBR+=Math.sin(ph)*.55;
+        legFR-=Math.sin(ph)*.55;legBL-=Math.sin(ph)*.55;}
+    }
+  }
+
+  // 觸摸分區
+  if(state.touchReact){const p=(now-state.touchReact.start)/1100;
+    if(p>=1)state.touchReact=null;
+    else{const e=Math.sin(p*Math.PI),z=state.touchReact.zone;
+      if(z==='head'){headX+=e*.4;headZ+=Math.sin(p*Math.PI*5)*.12*e;earL+=e*.3;earR-=e*.3;}
+      else if(z==='face'){headY-=e*.55;headX+=e*.2;}
+      else if(z==='handL'){legFL-=e*1.3;headZ-=e*.15;}
+      else if(z==='handR'){legFR-=e*1.3;headZ+=e*.15;}
+      else{roll+=Math.sin(p*Math.PI*3)*.09*e;headY+=e*.3;}
+    }}
+
+  // 回覆手勢
+  if(state.gesture){const p=(now-state.gesture.start)/1300;
+    if(p>=1)state.gesture=null;
+    else{const e=Math.sin(p*Math.PI);
+      if(state.gesture.name==='nod'){headX+=Math.sin(p*Math.PI*4)*.22*e;}
+      else if(state.gesture.name==='shake'){headY+=Math.sin(p*Math.PI*5)*.5*e;earL+=e*.2;earR-=e*.2;}
+      else if(state.gesture.name==='jump'){if(!state._jumpBounced){state._jumpBounced=true;bounce(.16);}}
+    }}
+
+  // 邊緣探頭
+  if(state.peek){const p=(now-state.peek.start)/2400;
+    if(p>=1)state.peek=null;
+    else{const e=Math.sin(p*Math.PI);x+=state.peek.dir*e*.2;yaw+=state.peek.dir*e*.55;headZ+=state.peek.dir*e*.14;}}
+
+  // 起床鏈：伸懶腰 → 搖尾招呼
+  if(state.wakeStart){const el=now-state.wakeStart;
+    if(el>5200)state.wakeStart=0;
+    else if(el<1700){const e=Math.sin(el/1700*Math.PI);
+      pitch+=e*.3;y-=e*.1;legFL+=e*.5;legFR+=e*.5;tailX-=e*.5;headX+=e*.25;}
+    else if(el<3600){const p=(el-1700)/1900;wagSpeed=9;wagAmp=.9;
+      y+=Math.sin(p*Math.PI)*.05;headZ+=Math.sin(p*Math.PI*6)*.1*Math.sin(p*Math.PI);}
+  }
+
+  // 拖曳掙扎：四腳划水、耳朵豎、身體拉長
+  if(state.dragging){
+    const ph=t*13;
+    legFL+=Math.sin(ph)*.7;legFR+=Math.sin(ph+2)*.7;
+    legBL+=Math.sin(ph+4)*.7;legBR+=Math.sin(ph+1)*.7;
+    roll+=Math.sin(t*9)*.07-state.dragVelX*.22;
+    sy+=Math.abs(state.dragVelY)*.06;sx-=Math.abs(state.dragVelY)*.03;
+    earL-=.3;earR+=.3;headX-=.2;
+  }
+  state.heldBlend+=((state.held?1:0)-state.heldBlend)*Math.min(1,dt*6);
+  const hs=1-state.heldBlend*.12;sx*=hs;sy*=hs;sz*=hs;
+  if(now<state.dizzyUntil){const e=Math.min(1,(state.dizzyUntil-now)/500);
+    headZ+=Math.sin(t*9)*.3*e;roll+=Math.sin(t*7)*.08*e;earL+=e*.25;earR-=e*.25;}
+
+  // 尾巴搖（永遠，速度/幅度依心情）
+  tailY+=Math.sin(t*wagSpeed)*wagAmp;
+  tailX+=-.12+Math.sin(t*wagSpeed*2)*.05;
+
+  // 彈跳＋擠壓彈簧（Jolly）
+  if(state.bounceStart){const p=(now-state.bounceStart)/620;
+    if(p>=1)state.bounceStart=0;
+    else if(p<.22){const e=p/.22;sy-=e*state.bounceAmp*.8;sx+=e*state.bounceAmp*.45;sz+=e*state.bounceAmp*.45;}
+    else{const u=(p-.22)/.78;y+=Math.sin(u*Math.PI)*.85*state.bounceAmp;
+      sy+=Math.sin(u*Math.PI)*state.bounceAmp*.5;sx-=Math.sin(u*Math.PI)*state.bounceAmp*.28;sz-=Math.sin(u*Math.PI)*state.bounceAmp*.28;}}
+  let sqT=0;
+  if(state.pressHeld&&!state.dragging)sqT-=.09;
+  if(state.dragging)sqT+=Math.abs(state.dragVelX)*.05;
+  state.sqVel+=((sqT-state.sq)*90-state.sqVel*11)*dt;
+  state.sq=clamp(state.sq+state.sqVel*dt,-.22,.22);
+  sy+=state.sq;sx-=state.sq*.55;sz-=state.sq*.55;
+  const leanT=state.dragging?-state.dragVelX*.16:0;
+  state.leanVel+=((leanT-state.lean)*70-state.leanVel*9)*dt;
+  state.lean+=state.leanVel*dt;
+  roll+=state.lean;
+
+  // 套用骨骼
+  bone('spine',spineX,0,0);bone('chest',chestX,0,0);
+  bone('head',headX,headY,headZ);
+  bone('earL',0,0,earL);bone('earR',0,0,earR);
+  bone('legFL',legFL,0,0);bone('legFR',legFR,0,0);
+  bone('legBL',legBL,0,0);bone('legBR',legBR,0,0);
+  bone('tail',tailX,tailY,0);bone('tail2',tailX*.6,tailY*.8,0);
+
+  // 根節點：基準 3/4 視角，腳底貼陰影
+  const baseYaw=q.get('view')!==null?parseFloat(q.get('view')):-.32;
+  root.position.set(x,-.06+y,0);
+  root.rotation.set(pitch,baseYaw+yaw,roll);
+  root.scale.set(sx,sy,sz);
+  const shScale=clamp(1-y*.9,.7,1.1);
+  shadow.scale.set(shScale,shScale*.62,1);
+  shadow.position.x=x*.8;
+  shadow.material.opacity=clamp(.17-y*.18,.07,.2);
+
+  if(sleeping){const p=(t*.55)%1;
+    zzz.material.opacity=Math.sin(p*Math.PI)*.95;
+    zzz.position.set(.62,.72+p*.4,.3);
+    const s=.26+p*.2;zzz.scale.set(s,s,1);}
+  else zzz.material.opacity=0;
+}
+
+// 截圖模式
+if(q.get('mood'))window.doll.setMood(q.get('mood'),60000);
+if(q.get('pose'))startPose(q.get('pose'));
+if(q.get('walk')){window.doll.setWalking(true,1);state.walkBlend=1;}
+if(q.get('lay'))window.doll.setMood('sleeping',60000);
+if(q.get('touch'))window.doll.touch(q.get('touch'));
+if(q.get('gaze'))window.doll.lookAt(parseFloat(q.get('gaze')),-.4,60000);
+if(q.get('gesture'))window.doll.gesture(q.get('gesture'));
+if(q.get('wake')){window.doll.wake();state.wakeStart=performance.now()-2000;}
+if(q.get('dizzy'))state.dizzyUntil=performance.now()+60000;
+if(q.get('held')){state.held=true;state.heldBlend=1;state.mood='shy';state.moodUntil=performance.now()+60000;}
+if(SHOT){
+  if(q.get('pose')==='sit'||q.get('pose')==='wave')state.sitBlend=1;
+  if(state.pose)state.pose.start=performance.now()-state.pose.dur*.45;
+  if(state.touchReact)state.touchReact.start=performance.now()-500;
+  if(state.gesture)state.gesture.start=performance.now()-600;
+}
+startLoop();
+</script>
+</body>
+</html>

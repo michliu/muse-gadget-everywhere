@@ -18,6 +18,10 @@ anything that depends on them.
 
 - `screen.show` puts a card with text, an image or buttons on the screen. The
   reply doesn't wait for a button: presses are in `events.list` afterwards.
+  With `wake: true` the card also turns the screen on over the lock screen;
+  use it only when the person asked to be woken or alerted. While the robot
+  companion is on, the card shows only in its speech bubble (no buttons, so
+  no screen.action events); `screen.status` reports mode "bubble".
 - `media.play` plays a URL in the app's own player. `tv.cast` uses a Cast
   receiver; find one with `cast.discover`.
 - `speech.say` speaks with the voice installed on the device.
@@ -41,7 +45,12 @@ anything that depends on them.
 ## People come first
 
 - `camera.capture` and `voice.listen` only open a screen. Someone at the
-  device has to press the button, so ask them and wait.
+  device has to press the button, so ask them and wait. The one exception:
+  `camera.capture` with `auto: true` wakes the screen over the lock screen
+  and takes one photo by itself, then closes. Use `auto` only when the user
+  explicitly asked for an automatic photo; the camera indicator still shows.
+  `facing` picks the lens: `"front"` by default, `"back"` for the rear camera;
+  and a camera.captured or camera.failed event reports the outcome.
 - A TV or tablet is often shared. Don't show or say private things on it
   unless asked to.
 

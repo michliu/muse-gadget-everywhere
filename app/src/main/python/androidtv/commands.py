@@ -26,7 +26,8 @@ SPECS = {
     "screen.show": spec("Show a card on this device. Buttons produce screen.action events. Requires foreground or overlay grant.",
                         optional={"title": TEXT, "text": TEXT, "image": URL,
                                   "buttons": field("array", "Up to 6 objects: id, label."),
-                                  "ttl_s": field("integer", "Hide after 1..86400 seconds; omit to keep open.")}),
+                                  "ttl_s": field("integer", "Hide after 1..86400 seconds; omit to keep open."),
+                                  "wake": field("boolean", "Turn the screen on and show over the lock screen. Default false.")}),
     "screen.clear": spec("Close the current content screen."),
     "screen.status": spec("Read what the content screen actually rendered."),
     "media.play": spec("Play audio/video on this Android device without needing a Cast receiver. Returns a job and observed player state.",
@@ -56,7 +57,9 @@ SPECS = {
                          {"reason": field("string", "Shown while it rings, up to 200 characters.")},
                          {"video": field("boolean", "A video call; default false.")}),
     "voice.listen": spec("Open the visible push-to-talk screen. Recording starts only when the user taps Listen."),
-    "camera.capture": spec("Open the visible camera screen. The user grants permission and taps Take photo; files stay in workspace."),
+    "camera.capture": spec("Open the visible camera screen. The user grants permission and taps Take photo; files stay in workspace. With auto true (only when the user asked for an automatic photo) the screen wakes over the lock screen and takes one photo by itself, then closes.",
+                           optional={"auto": field("boolean", "Take one photo automatically after the preview settles, then close. Default false."),
+                                  "facing": field("string", "front (default) or back.")}),
     "vision.analyze": spec("Offline bundled OCR and barcode recognition of a workspace image; no image upload.",
                            {"path": field("string", "Relative workspace image path.")},
                            {"mode": field("string", "text, barcode, or both (default).")}, 45000),
@@ -156,3 +159,5 @@ def validate(command, params, specs):
             raise ValueError(f"{key} must be {kind}")
         if isinstance(value, float) and not math.isfinite(value):
             raise ValueError(f"{key} must be finite")
+    if command == "camera.capture" and params.get("facing", "front") not in ("front", "back"):
+        raise ValueError("facing must be front or back")

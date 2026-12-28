@@ -110,6 +110,11 @@
         <activity android:name=".CallActivity" android:exported="false" android:launchMode="singleTop" />
         <activity android:name=".VoiceActivity" android:exported="false" android:windowSoftInputMode="stateHidden" />
         <activity android:name=".CameraActivity" android:exported="false" />
+        <activity
+            android:name=".doll.AskActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:windowSoftInputMode="adjustResize|stateVisible" />
         <service
             android:name=".GadgetService"
             android:exported="false"

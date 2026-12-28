@@ -1,5 +1,91 @@
 # Changelog
 
+## 0.6.0-beta.1-fork.8 — unreleased (michliu fork)
+
+- The companion defaults to the owner's 3D Saint Bernard puppy, ported
+  from FloatLayer 2.21.1: a transparent WebView runs three.js over the
+  bundled textured GLB (60k faces, 12 bones, fully offline in assets),
+  with idle breathing and tail wag, a raised-paw wave for cards, speech
+  movement, a thinking head tilt, pet bounce and an alarm startle.
+  Character settings now pick between the 3D puppy, the 2D puppy and
+  the robot, applying at once; a stored fork.7 puppy choice upgrades to
+  3D. Rendering pauses while the screen is off, and if the 3D page
+  fails to load the companion falls back to the 2D puppy with a bubble
+  note. The lock-screen wake bubble screen keeps the 2D artwork so it
+  appears instantly over the keyguard. The APK grows by about 8 MB.
+
+## 0.6.0-beta.1-fork.7 — unreleased (michliu fork)
+
+- The companion can be the owner's Saint Bernard puppy (front-view
+  artwork, cut out with a transparent background) or the robot: a
+  character switch under the companion settings picks between them,
+  defaulting to the puppy, and applies at once without restarting the
+  service. The puppy breathes gently at idle and rocks side to side
+  when happy, like a wagging tail; bubbles, the ×, tap-to-ask and the
+  wake bubble screen all follow the chosen character. The settings
+  section is renamed "Desktop companion".
+
+## 0.6.0-beta.1-fork.6 — unreleased (michliu fork)
+
+- Tap the robot to ask Muse: with a doll Worker URL and token filled in
+  under the companion settings, tapping the robot (when no fresh card is
+  behind the bubble) opens an ask screen with typing and voice dictation.
+  The bubble shows the thinking state, then the answer; tapping the robot
+  opens the full text, and an optional switch reads answers aloud.
+  Questions go to the owner's own Worker (`/v1/doll/ask` plus polling,
+  180-second timeout); the URL and token live only in private settings.
+  Unconfigured, tapping still opens the app.
+
+## 0.6.0-beta.1-fork.5 — unreleased (michliu fork)
+
+- The robot companion's speech bubble gets a × in its top corner (card
+  bubbles and short speech bubbles alike, plus the wake bubble screen over
+  the lock screen): tap it to dismiss the bubble at once instead of
+  waiting out its timer. Dismissing keeps the card behind the bubble, so
+  tapping the robot still opens the full card while it is fresh.
+- The companion's look changes to the owner's front-view artwork (cream
+  round head, black face screen, glowing amber eyes, headphones): the
+  mood state machine is unchanged, with expressions now played as
+  transform animation — idle float, blink squash, wave rock, startle and
+  pet bounce, speech pulse, sleep tilt with Z's.
+
+## 0.6.0-beta.1-fork.4 — unreleased (michliu fork)
+
+- While the robot companion is on, `screen.show` shows only its speech
+  bubble (title plus multi-line text, at least 30 seconds) and never the
+  full card screen; buttons and images are not shown in this mode, and
+  `screen.status` reports `rendered` with `mode: "bubble"`. A `wake: true`
+  card still turns the screen on, showing a bubble-styled screen over the
+  lock screen. Tapping the robot opens the full card behind the bubble.
+  With the companion off, cards behave exactly as before.
+
+## 0.6.0-beta.1-fork.3 — unreleased (michliu fork)
+
+- The FloatLayer robot companion joins the app (phase 1): an optional
+  floating robot, off by default, enabled in Settings. Drag it, tap to pet
+  it and open Muse; it bubbles card titles, speaks along with
+  `speech.say`, and startles when an alarm rings. Animation pauses while
+  the screen is off. OpenAI chat, realtime voice and the 3D doll stay in
+  FloatLayer for now.
+
+## 0.6.0-beta.1-fork.2 — unreleased (michliu fork)
+
+- `camera.capture` accepts `"auto": true`: the camera screen wakes over the
+  lock screen, takes one photo by itself once the preview settles, and
+  closes, reporting `camera.captured` or `camera.failed`. The default stays
+  `false`, so the shutter still belongs to the person at the device.
+- `camera.capture` also accepts `"facing"`: `"front"` is the new default
+  lens, `"back"` selects the rear camera, with fallback to any available
+  camera noted in the capture event.
+- Fork builds are signed with a stable fork key from CI secrets, so later
+  fork versions install over earlier ones without uninstalling.
+
+## 0.6.0-beta.1-fork.1 — unreleased (michliu fork)
+
+- `screen.show` accepts `"wake": true`: the card turns the screen on and
+  shows over the lock screen, like an alarm screen. The default stays
+  `false`, so ordinary cards still render quietly behind the lock screen.
+
 ## 0.6.0-beta.1 — 2026-12-23
 
 **Pre-release. [0.5.0](https://github.com/hypery11/muse-gadget-everywhere/releases/tag/v0.5.0) stays the recommended download.**

@@ -63,8 +63,8 @@ android {
         // startForegroundService) is runtime-gated in GadgetService.
         minSdk = 24
         targetSdk = 35
-        versionCode = 13
-        versionName = if (modernRuntime) "0.6.0-beta.1-modern" else "0.6.0-beta.1"
+        versionCode = 21
+        versionName = if (modernRuntime) "0.6.0-beta.1-modern-fork.8" else "0.6.0-beta.1-fork.8"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             // One APK for every Android device. Python 3.11 is the newest
@@ -88,6 +88,18 @@ android {
             keyPassword = providers.environmentVariable("MUSE_RELEASE_KEY_PASSWORD").get()
         }
     }
+    // Fork builds sign debug APKs with a stable fork key (from CI secrets) so
+    // updates install over the previous fork build instead of forcing an
+    // uninstall and re-pair. Absent the env vars, the default debug key is used.
+    val forkStore = providers.environmentVariable("MUSE_FORK_STORE").orNull
+    if (forkStore != null) {
+        signingConfigs.create("fork") {
+            storeFile = file(forkStore)
+            storePassword = providers.environmentVariable("MUSE_FORK_STORE_PASSWORD").get()
+            keyAlias = providers.environmentVariable("MUSE_FORK_KEY_ALIAS").get()
+            keyPassword = providers.environmentVariable("MUSE_FORK_KEY_PASSWORD").get()
+        }
+    }
     packaging {
         // Upstream loads libmuse_wakeword.so only from a real file in nativeLibraryDir, so the
         // libraries are extracted at install time. This applies to every native library in the app.
@@ -107,6 +119,7 @@ android {
         debug {
             // en-XA (long, accented) and ar-XB (right to left) show layouts a translation would break.
             isPseudoLocalesEnabled = true
+            if (forkStore != null) signingConfig = signingConfigs.getByName("fork")
         }
         release {
             isMinifyEnabled = false

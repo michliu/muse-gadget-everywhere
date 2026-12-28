@@ -45,10 +45,27 @@ def runtime(tmp_path):
     ('events.emit', {'type': 'x', 'data': []}), ('no.such.command', {}),
     ('media.control', {'action': 'volume', 'value': float('nan')}),
     ('screen.show', {'text': 'x' * 140000}), ('screen.show', []),
+    ('screen.show', {'text': 'x', 'wake': 'yes'}), ('screen.show', {'text': 'x', 'wake': 1}),
+    ('camera.capture', {'auto': 'yes'}), ('camera.capture', {'auto': 1}),
+    ('camera.capture', {'facing': 'side'}), ('camera.capture', {'facing': 1}),
 ])
 def test_invalid_requests_never_reach_native(runtime, command, params):
     assert not runtime.run(command, params)['ok']
     assert runtime.native.calls == []
+
+
+def test_screen_show_wake_reaches_native(runtime):
+    assert runtime.run('screen.show', {'text': 'Good morning', 'wake': True})['ok']
+    assert runtime.native.calls == [('screen.show', {'text': 'Good morning', 'wake': True})]
+    assert runtime.specs()['screen.show']['optional']['wake']['type'] == 'boolean'
+
+
+def test_camera_capture_auto_reaches_native(runtime):
+    assert runtime.run('camera.capture', {'auto': True})['ok']
+    assert runtime.native.calls == [('camera.capture', {'auto': True})]
+    assert runtime.specs()['camera.capture']['optional']['auto']['type'] == 'boolean'
+    assert runtime.run('camera.capture', {'facing': 'back'})['ok']
+    assert runtime.native.calls[-1] == ('camera.capture', {'facing': 'back'})
 
 
 def test_default_permissions_and_audit_do_not_include_inputs(runtime):
