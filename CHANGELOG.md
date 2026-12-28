@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.0-beta.1-fork.4 — unreleased (michliu fork)
+
+- While the robot companion is on, `screen.show` shows only its speech
+  bubble (title plus multi-line text, at least 30 seconds) and never the
+  full card screen; buttons and images are not shown in this mode, and
+  `screen.status` reports `rendered` with `mode: "bubble"`. A `wake: true`
+  card still turns the screen on, showing a bubble-styled screen over the
+  lock screen. Tapping the robot opens the full card behind the bubble.
+  With the companion off, cards behave exactly as before.
+
 ## 0.6.0-beta.1-fork.3 — unreleased (michliu fork)
 
 - The FloatLayer robot companion joins the app (phase 1): an optional

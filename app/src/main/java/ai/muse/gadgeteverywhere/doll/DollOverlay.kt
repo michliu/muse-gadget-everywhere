@@ -19,6 +19,8 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import ai.muse.gadgeteverywhere.AppSettings
 import ai.muse.gadgeteverywhere.ControlActivity
+import ai.muse.gadgeteverywhere.DisplayActivity
+import org.json.JSONObject
 import kotlin.math.abs
 
 /**
@@ -36,9 +38,38 @@ object DollOverlay {
     private var bubble: TextView? = null
     private var params: WindowManager.LayoutParams? = null
     private var receiver: BroadcastReceiver? = null
-    private val hideBubble = Runnable { bubble?.visibility = View.GONE }
+    private var appContext: Context? = null
+    /** The latest bubble-mode card, kept so a tap can open the full card. */
+    @Volatile private var lastCard: JSONObject? = null
+    @Volatile private var lastCardUntil = 0L
+    private val hideBubble = Runnable {
+        bubble?.visibility = View.GONE
+        resize(large = false)
+    }
 
     fun enabled(context: Context): Boolean = AppSettings.read(context).optBoolean(KEY, false)
+
+    /**
+     * Bubble mode (fork.4): while the companion is on and can draw overlays,
+     * cards show only in its bubble, never as the full card screen.
+     */
+    fun bubbleMode(context: Context): Boolean = enabled(context) && Settings.canDrawOverlays(context)
+
+    /** Grow for a card bubble, shrink back for the idle companion. Main thread only. */
+    private fun resize(large: Boolean) {
+        val app = appContext ?: return
+        val view = container ?: return
+        val layout = params ?: return
+        val density = app.resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+        val width = if (large) minOf(dp(340), app.resources.displayMetrics.widthPixels - dp(24)) else dp(168)
+        val height = if (large) dp(400) else dp(196)
+        if (layout.width == width && layout.height == height) return
+        layout.width = width
+        layout.height = height
+        layout.x = layout.x.coerceIn(0, maxOf(0, app.resources.displayMetrics.widthPixels - width))
+        try { (app.getSystemService(Context.WINDOW_SERVICE) as WindowManager).updateViewLayout(view, layout) } catch (_: Exception) { }
+    }
 
     /** Show or hide to match the setting; safe to call from any thread. */
     fun refresh(context: Context) {
@@ -62,6 +93,7 @@ object DollOverlay {
     }
 
     private fun show(app: Context) {
+        appContext = app
         if (container != null) return
         val density = app.resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
@@ -70,7 +102,8 @@ object DollOverlay {
             visibility = View.GONE
             setTextColor(Color.rgb(0x1B, 0x24, 0x33))
             textSize = 13f
-            maxLines = 3
+            maxLines = 12
+            ellipsize = android.text.TextUtils.TruncateAt.END
             setPadding(dp(10), dp(6), dp(10), dp(6))
             background = GradientDrawable().apply {
                 setColor(Color.WHITE)
@@ -118,7 +151,16 @@ object DollOverlay {
                     val moved = abs(event.rawX - downX) + abs(event.rawY - downY)
                     if (moved < dp(12) && System.currentTimeMillis() - downAt < 400) {
                         robotView.pet()
-                        app.startActivity(Intent(app, ControlActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        // A tap is the person asking: show the full card behind
+                        // the bubble while it is fresh, else open the app.
+                        val card = lastCard?.takeIf { System.currentTimeMillis() < lastCardUntil }
+                        if (card != null) {
+                            app.startActivity(Intent(app, DisplayActivity::class.java)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                                .putExtra("request", JSONObject(card.toString()).put("mode", "card").toString()))
+                        } else {
+                            app.startActivity(Intent(app, ControlActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        }
                     }
                     true
                 }
@@ -151,6 +193,8 @@ object DollOverlay {
         if (clean.isEmpty()) return
         main.post {
             val view = bubble ?: return@post
+            resize(large = false)
+            view.maxLines = 3
             view.text = if (clean.length > 90) clean.take(90) + "…" else clean
             view.visibility = View.VISIBLE
             main.removeCallbacks(hideBubble)
@@ -161,6 +205,46 @@ object DollOverlay {
 
     /** A card was shown: bubble its title, or a short slice of its text. */
     fun card(title: String, text: String) = say(title.ifBlank { text }, speaking = false)
+
+    /**
+     * Bubble mode: the card itself is the bubble — title in full, then the
+     * text (multi-line, truncated past 800 chars; buttons and images are not
+     * shown). Stays for [durationMs]; the request is kept for a tap.
+     */
+    fun cardBubble(context: Context, request: JSONObject, durationMs: Long) {
+        val app = context.applicationContext
+        lastCard = JSONObject(request.toString())
+        lastCardUntil = System.currentTimeMillis() + maxOf(durationMs, 300_000)
+        refresh(app)
+        val title = request.optString("title").trim()
+        val text = request.optString("text").trim()
+        val body = when {
+            title.isEmpty() -> text
+            text.isEmpty() -> title
+            else -> "$title\n$text"
+        }
+        main.post {
+            val view = bubble ?: return@post
+            resize(large = true)
+            view.maxLines = 12
+            view.text = if (body.length > 800) body.take(800) + "…" else body
+            view.visibility = View.VISIBLE
+            main.removeCallbacks(hideBubble)
+            main.postDelayed(hideBubble, durationMs)
+            robot?.wave()
+        }
+    }
+
+    /** screen.clear in bubble mode: drop the bubble and the kept card. */
+    fun clearBubble() {
+        lastCard = null
+        lastCardUntil = 0
+        main.post {
+            main.removeCallbacks(hideBubble)
+            bubble?.visibility = View.GONE
+            resize(large = false)
+        }
+    }
 
     /** speech.say is speaking: bubble the words and move the mouth. */
     fun speech(text: String) = say(text, speaking = true)

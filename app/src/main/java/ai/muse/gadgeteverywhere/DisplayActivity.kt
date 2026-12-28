@@ -2,9 +2,17 @@ package ai.muse.gadgeteverywhere
 
 import android.app.Activity
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.Gravity
 import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.TextView
+import ai.muse.gadgeteverywhere.doll.RobotView
 import androidx.media3.ui.PlayerView
 import org.json.JSONObject
 
@@ -18,6 +26,8 @@ class DisplayActivity : Activity(), MuseScreen {
     private var panel: CardPanel? = null
     private var playerView: PlayerView? = null
     private var job = ""
+    private val main = Handler(Looper.getMainLooper())
+    private val bubbleTimeout = Runnable { finish() }
 
     override fun closeMuseScreen() = finish()
 
@@ -36,8 +46,12 @@ class DisplayActivity : Activity(), MuseScreen {
         playerView = null
         job = request.optString("job_id")
         bridge?.museScreen = java.lang.ref.WeakReference(this)
+        main.removeCallbacks(bubbleTimeout)
         // A card that asked to wake the screen shows over the lock screen, like an alarm; any other card resets both.
-        val wake = request.optBoolean("wake")
+        // Bubble mode (fork.4) only arrives for wake cards: overlay windows
+        // stay behind the lock screen, so the bubble rides this activity.
+        val bubble = bridge != null && request.optString("mode") == "bubble"
+        val wake = request.optBoolean("wake") || bubble
         if (Build.VERSION.SDK_INT >= 27) {
             setTurnScreenOn(wake)
             setShowWhenLocked(wake)
@@ -55,6 +69,10 @@ class DisplayActivity : Activity(), MuseScreen {
             bridge.screen = JSONObject().put("state", "rendered").put("mode", "media").put("job_id", job)
             return
         }
+        if (bubble) {
+            renderBubble(bridge!!, request)
+            return
+        }
         window.setBackgroundDrawableResource(R.color.bg)
         val card = CardPanel(this, request, this, local) { finish() }
         panel = card
@@ -62,7 +80,50 @@ class DisplayActivity : Activity(), MuseScreen {
         card.open()
     }
 
+    /** Bubble-only wake screen: the robot and its speech bubble, no card. Tap closes. */
+    private fun renderBubble(bridge: DeviceBridge, request: JSONObject) {
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+        val title = request.optString("title").trim()
+        val text = request.optString("text").trim()
+        val body = when {
+            title.isEmpty() -> text
+            text.isEmpty() -> title
+            else -> "$title\n$text"
+        }
+        val bubble = TextView(this).apply {
+            setTextColor(Color.rgb(0x1B, 0x24, 0x33))
+            textSize = 15f
+            maxLines = 14
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = GradientDrawable().apply {
+                setColor(Color.WHITE)
+                cornerRadius = dp(16).toFloat()
+            }
+            this.text = if (body.length > 800) body.take(800) + "…" else body
+        }
+        val robot = RobotView(this)
+        val frame = FrameLayout(this).apply {
+            setBackgroundColor(Color.argb(0xB3, 0x10, 0x14, 0x1C))
+            addView(bubble, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
+            ).apply { setMargins(dp(20), 0, dp(20), dp(190)) })
+            addView(robot, FrameLayout.LayoutParams(dp(160), dp(160), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+                .apply { bottomMargin = dp(24) })
+            setOnClickListener { finish() }
+        }
+        setContentView(frame)
+        robot.wave()
+        bridge.screen = JSONObject().put("state", "rendered").put("mode", "bubble").put("job_id", job)
+            .put("title", title).put("text", text)
+        bridge.emit("screen.shown", JSONObject().put("job_id", job))
+        main.postDelayed(bubbleTimeout, request.optLong("bubble_ms", 30_000).coerceIn(5_000, 300_000))
+    }
+
     override fun onDestroy() {
+        main.removeCallbacks(bubbleTimeout)
         panel?.release()
         playerView?.player = null
         DeviceBridge.current?.let {

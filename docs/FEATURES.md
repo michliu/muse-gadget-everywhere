@@ -217,7 +217,16 @@ Home actions report accepted/changed states; physical completion depends on the 
 ## Robot companion (fork)
 
 Settings can show the FloatLayer robot as a floating companion (off by
-default, needs the overlay grant). It is draggable, tap-to-pet opens the
-app, card titles appear in its speech bubble, it moves its mouth during
-`speech.say`, and it startles awake when an alarm rings. Its animation
-pauses while the screen is off.
+default, needs the overlay grant). It is draggable, it moves its mouth
+during `speech.say`, and it startles awake when an alarm rings. Its
+animation pauses while the screen is off.
+
+While the companion is on, cards show only in its speech bubble — title
+plus multi-line text for at least 30 seconds (longer with `ttl_s`, capped)
+— and the full card screen never opens; buttons and images are not shown,
+so no `screen.action` events are produced. `screen.status` still reports
+`rendered` (with `mode: "bubble"`) and `screen.shown` still fires. A
+`wake: true` card still turns the screen on: overlay windows stay behind
+the lock screen, so it shows a bubble-styled screen over it instead.
+Tapping the robot opens the full card behind the bubble while it is fresh,
+otherwise the app. The standby screen still keeps the latest card.
