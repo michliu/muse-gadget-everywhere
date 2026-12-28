@@ -53,6 +53,9 @@ class CameraActivity : Activity(), TextureView.SurfaceTextureListener {
     private var auto = false
     private var autoShot = false
     private var autoDone = false
+    private var facing = "front"
+    private var actualFacing = "front"
+    private var facingFallback = false
     private val autoTimeout = Runnable { autoFail("timeout") }
     @Volatile private var generation = 0
 
@@ -62,6 +65,7 @@ class CameraActivity : Activity(), TextureView.SurfaceTextureListener {
         worker = Handler(thread.looper)
         previewOnly = intent.getBooleanExtra(EXTRA_PREVIEW_ONLY, false)
         auto = !previewOnly && autoRequested(intent)
+        facing = facingRequested(intent)
         if (auto) {
             // An automatic photo wakes the screen and shows over the lock
             // screen, like a wake card; the camera indicator still shows.
@@ -114,6 +118,9 @@ class CameraActivity : Activity(), TextureView.SurfaceTextureListener {
     private fun autoRequested(intent: android.content.Intent): Boolean =
         try { JSONObject(intent.getStringExtra("request") ?: "{}").optBoolean("auto") } catch (_: Exception) { false }
 
+    private fun facingRequested(intent: android.content.Intent): String =
+        try { JSONObject(intent.getStringExtra("request") ?: "{}").optString("facing", "front").takeIf { it == "front" || it == "back" } ?: "front" } catch (_: Exception) { "front" }
+
     /** Auto mode ends one way or another: a photo, or a camera.failed event. */
     private fun autoFail(reason: String) {
         if (!auto || autoDone) return
@@ -137,6 +144,11 @@ class CameraActivity : Activity(), TextureView.SurfaceTextureListener {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        val newFacing = facingRequested(intent)
+        if (newFacing != facing) {
+            facing = newFacing
+            if (camera != null || opening) { closeCamera(); if (active) openCamera() }
+        }
         if (!previewOnly && autoRequested(intent) && !auto) {
             auto = true
             if (Build.VERSION.SDK_INT >= 27) {
@@ -159,8 +171,16 @@ class CameraActivity : Activity(), TextureView.SurfaceTextureListener {
         val requestGeneration = ++generation
         try {
             val manager = getSystemService(CameraManager::class.java)
-            val id = manager.cameraIdList.firstOrNull { manager.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_BACK }
+            val wanted = if (facing == "back") CameraCharacteristics.LENS_FACING_BACK else CameraCharacteristics.LENS_FACING_FRONT
+            val id = manager.cameraIdList.firstOrNull { manager.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) == wanted }
                 ?: manager.cameraIdList.firstOrNull() ?: error("No camera")
+            actualFacing = when (manager.getCameraCharacteristics(id).get(CameraCharacteristics.LENS_FACING)) {
+                CameraCharacteristics.LENS_FACING_FRONT -> "front"
+                CameraCharacteristics.LENS_FACING_BACK -> "back"
+                else -> "external"
+            }
+            facingFallback = actualFacing != facing
+            if (facingFallback) status.text = "Requested $facing camera unavailable; using $actualFacing camera."
             val info = manager.getCameraCharacteristics(id)
             orientation = info.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
             val map = requireNotNull(info.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP))
@@ -180,7 +200,7 @@ class CameraActivity : Activity(), TextureView.SurfaceTextureListener {
                             val file = DeviceBridge.workspaceFile(this@CameraActivity, relative)
                             file.parentFile?.mkdirs()
                             file.writeBytes(bytes)
-                            DeviceBridge.current?.emit("camera.captured", JSONObject().put("path", relative))
+                            DeviceBridge.current?.emit("camera.captured", JSONObject().put("path", relative).put("facing", actualFacing).put("facing_fallback", facingFallback))
                             runOnUiThread { captured = relative; status.text = getString(R.string.camera_saved, relative); if (auto && !autoDone) { autoDone = true; main.removeCallbacks(autoTimeout); finish() } }
                         } catch (_: Exception) { runOnUiThread { status.setText(R.string.camera_failed); autoFail("save_failed") } }
                     }
@@ -232,7 +252,7 @@ class CameraActivity : Activity(), TextureView.SurfaceTextureListener {
             val rotation = displayDegrees()
             val request = device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {
                 addTarget(requireNotNull(reader).surface)
-                set(CaptureRequest.JPEG_ORIENTATION, (orientation - rotation + 360) % 360)
+                set(CaptureRequest.JPEG_ORIENTATION, if (actualFacing == "front") (orientation + rotation) % 360 else (orientation - rotation + 360) % 360)
             }
             requireNotNull(session).capture(request.build(), null, worker)
         } catch (_: Exception) { status.setText(R.string.camera_failed); autoFail("capture_failed") }

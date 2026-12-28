@@ -6,6 +6,9 @@
   lock screen, takes one photo by itself once the preview settles, and
   closes, reporting `camera.captured` or `camera.failed`. The default stays
   `false`, so the shutter still belongs to the person at the device.
+- `camera.capture` also accepts `"facing"`: `"front"` is the new default
+  lens, `"back"` selects the rear camera, with fallback to any available
+  camera noted in the capture event.
 - Fork builds are signed with a stable fork key from CI secrets, so later
   fork versions install over earlier ones without uninstalling.
 

@@ -253,9 +253,11 @@ class DeviceBridge(context: Context) {
             quiet()
             require(app.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) { "No camera on this device" }
             val auto = params.optBoolean("auto")
+            val facing = params.optString("facing", "front")
+            require(facing == "front" || facing == "back") { "facing must be front or back" }
             if (auto) wakeScreen()
-            open(CameraActivity::class.java, JSONObject().put("auto", auto))
-            JSONObject().put("state", if (auto) "auto_capturing" else "awaiting_user")
+            open(CameraActivity::class.java, JSONObject().put("auto", auto).put("facing", facing))
+            JSONObject().put("state", if (auto) "auto_capturing" else "awaiting_user").put("facing", facing)
         }
         "alarm.set" -> alarmSet(Alarms.setAlarm(app, params.getString("time"), strings(params.optJSONArray("days")), params.optString("label")))
         "timer.set" -> alarmSet(Alarms.setTimer(app, params.getInt("seconds"), params.optString("label")))

@@ -58,7 +58,8 @@ SPECS = {
                          {"video": field("boolean", "A video call; default false.")}),
     "voice.listen": spec("Open the visible push-to-talk screen. Recording starts only when the user taps Listen."),
     "camera.capture": spec("Open the visible camera screen. The user grants permission and taps Take photo; files stay in workspace. With auto true (only when the user asked for an automatic photo) the screen wakes over the lock screen and takes one photo by itself, then closes.",
-                           optional={"auto": field("boolean", "Take one photo automatically after the preview settles, then close. Default false.")}),
+                           optional={"auto": field("boolean", "Take one photo automatically after the preview settles, then close. Default false."),
+                                  "facing": field("string", "front (default) or back.")}),
     "vision.analyze": spec("Offline bundled OCR and barcode recognition of a workspace image; no image upload.",
                            {"path": field("string", "Relative workspace image path.")},
                            {"mode": field("string", "text, barcode, or both (default).")}, 45000),
@@ -158,3 +159,5 @@ def validate(command, params, specs):
             raise ValueError(f"{key} must be {kind}")
         if isinstance(value, float) and not math.isfinite(value):
             raise ValueError(f"{key} must be finite")
+    if command == "camera.capture" and params.get("facing", "front") not in ("front", "back"):
+        raise ValueError("facing must be front or back")
