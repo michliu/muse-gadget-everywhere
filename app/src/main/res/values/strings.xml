@@ -412,7 +412,7 @@
     <string name="settings_home">Home Assistant</string>
     <string name="settings_mqtt">MQTT</string>
     <string name="settings_doll">Desktop companion</string>
-    <string name="settings_doll_help">A floating companion over other apps: drag it, tap to pet it. While it is on, cards show only in its speech bubble, never as the full card screen; tap it to open the full card, or tap the × on the bubble to dismiss it. It speaks along with speech and startles when an alarm rings. Needs the overlay grant. Choose the puppy or the robot below; fill in the doll Worker URL and token and tapping the companion asks Muse instead of opening the app.</string>
+    <string name="settings_doll_help">A floating companion over other apps: drag it, tap to pet it. While it is on, cards show only in its speech bubble, never as the full card screen; tap it to open the full card, or tap the × on the bubble to dismiss it. It speaks along with speech and startles when an alarm rings. Needs the overlay grant. Choose the 3D puppy (default), the 2D puppy or the robot below; if the 3D puppy fails to load it falls back to the 2D puppy with a bubble note; fill in the doll Worker URL and token and tapping the companion asks Muse instead of opening the app.</string>
     <string name="doll_worker_url">Doll Worker URL (ask Muse)</string>
     <string name="doll_worker_token">Doll Worker token</string>
     <string name="doll_tts">Read Muse answers aloud</string>
@@ -424,7 +424,10 @@
     <string name="doll_ask_empty">Type a question first</string>
     <string name="doll_ask_no_mic">No speech recognizer on this device</string>
     <string name="doll_enabled">Show the desktop companion</string>
-    <string name="doll_character_dog">Character: puppy (off for robot)</string>
+    <string name="doll_character">Character</string>
+    <string name="doll_character_dog3d">3D puppy</string>
+    <string name="doll_character_dog">2D puppy</string>
+    <string name="doll_character_robot">Robot</string>
     <string name="doll_needs_overlay">Grant overlay access first (Device, Diagnostics &amp; setup), then the companion can appear.</string>
     <string name="settings_privacy">Events &amp; advanced access</string>
     <string name="settings_home_help">Optional. Connect to your own Home Assistant instance. Reading states does not require enabling actions.</string>

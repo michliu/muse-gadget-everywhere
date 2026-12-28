@@ -301,7 +301,7 @@
     <string name="settings_home">Home Assistant</string>
     <string name="settings_mqtt">MQTT</string>
     <string name="settings_doll">桌面夥伴</string>
-    <string name="settings_doll_help">懸浮在其他 App 上的小夥伴：可拖曳、點按摸頭。開啟時卡片只顯示在它的泡泡裡，不開完整卡片畫面；點它可看完整卡，點泡泡右上角 × 可關閉泡泡。語音播報時跟著說話、鬧鐘響時驚醒。需要 overlay 授權。下方可選小狗或機器人角色；填入 doll Worker URL 與 token 後，點夥伴改為詢問 Muse（未填則點按開主畫面）。</string>
+    <string name="settings_doll_help">懸浮在其他 App 上的小夥伴：可拖曳、點按摸頭。開啟時卡片只顯示在它的泡泡裡，不開完整卡片畫面；點它可看完整卡，點泡泡右上角 × 可關閉泡泡。語音播報時跟著說話、鬧鐘響時驚醒。需要 overlay 授權。下方可選角色：3D 小狗（預設）、2D 小狗或機器人，3D 載入失敗會自動切換 2D 並以泡泡提示；填入 doll Worker URL 與 token 後，點夥伴改為詢問 Muse（未填則點按開主畫面）。</string>
     <string name="doll_worker_url">doll Worker URL（詢問 Muse）</string>
     <string name="doll_worker_token">doll Worker token</string>
     <string name="doll_tts">朗讀 Muse 回答</string>
@@ -313,7 +313,10 @@
     <string name="doll_ask_empty">先輸入問題</string>
     <string name="doll_ask_no_mic">這台裝置沒有語音辨識</string>
     <string name="doll_enabled">顯示桌面夥伴</string>
-    <string name="doll_character_dog">角色：小狗（關閉為機器人）</string>
+    <string name="doll_character">角色</string>
+    <string name="doll_character_dog3d">3D 小狗</string>
+    <string name="doll_character_dog">2D 小狗</string>
+    <string name="doll_character_robot">機器人</string>
     <string name="doll_needs_overlay">先授權 overlay（Device → Diagnostics &amp; setup），夥伴才能出現。</string>
     <string name="settings_privacy">事件與進階存取</string>
     <string name="settings_home_help">選用。連線到你自己的 Home Assistant。讀取狀態不必允許執行動作。</string>

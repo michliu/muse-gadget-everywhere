@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.6.0-beta.1-fork.8 — unreleased (michliu fork)
+
+- The companion defaults to the owner's 3D Saint Bernard puppy, ported
+  from FloatLayer 2.21.1: a transparent WebView runs three.js over the
+  bundled textured GLB (60k faces, 12 bones, fully offline in assets),
+  with idle breathing and tail wag, a raised-paw wave for cards, speech
+  movement, a thinking head tilt, pet bounce and an alarm startle.
+  Character settings now pick between the 3D puppy, the 2D puppy and
+  the robot, applying at once; a stored fork.7 puppy choice upgrades to
+  3D. Rendering pauses while the screen is off, and if the 3D page
+  fails to load the companion falls back to the 2D puppy with a bubble
+  note. The lock-screen wake bubble screen keeps the 2D artwork so it
+  appears instantly over the keyguard. The APK grows by about 8 MB.
+
 ## 0.6.0-beta.1-fork.7 — unreleased (michliu fork)
 
 - The companion can be the owner's Saint Bernard puppy (front-view

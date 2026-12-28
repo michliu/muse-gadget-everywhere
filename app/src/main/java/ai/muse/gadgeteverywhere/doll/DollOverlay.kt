@@ -31,18 +31,31 @@ import kotlin.math.abs
  */
 object DollOverlay {
     const val KEY = "doll_enabled"
-    /** Which character shows: "dog" (default, fork.7) or "robot". */
+    /**
+     * Which character shows: "dog3d" (default, fork.8), "dog2d" (fork.7
+     * artwork) or "robot". A stored legacy "dog" (the fork.7 default) and
+     * a missing value both mean the 3D puppy.
+     */
     const val CHARACTER_KEY = "doll_character"
-    const val CHARACTER_DOG = "dog"
+    const val CHARACTER_DOG3D = "dog3d"
+    const val CHARACTER_DOG = "dog2d"
     const val CHARACTER_ROBOT = "robot"
 
     fun character(context: Context): String =
-        if (AppSettings.read(context).optString(CHARACTER_KEY, CHARACTER_DOG) == CHARACTER_ROBOT)
-            CHARACTER_ROBOT else CHARACTER_DOG
+        when (AppSettings.read(context).optString(CHARACTER_KEY, CHARACTER_DOG3D)) {
+            CHARACTER_ROBOT -> CHARACTER_ROBOT
+            CHARACTER_DOG -> CHARACTER_DOG
+            else -> CHARACTER_DOG3D
+        }
 
     private val main = Handler(Looper.getMainLooper())
     private var container: FrameLayout? = null
+    private var slot: FrameLayout? = null
     private var robot: RobotView? = null
+    private var dog3d: Dog3DView? = null
+    /** 3D load failed once: stay on the 2D puppy until re-picked in settings. */
+    private var fellBack = false
+    private var lastCharacter: String? = null
     private var bubble: TextView? = null
     private var bubbleClose: TextView? = null
     private var params: WindowManager.LayoutParams? = null
@@ -101,7 +114,11 @@ object DollOverlay {
             }
             receiver?.let { try { app.unregisterReceiver(it) } catch (_: Exception) { } }
             receiver = null
+            main.removeCallbacks(readyTimeout)
+            dog3d?.destroyView()
+            dog3d = null
             container = null
+            slot = null
             robot = null
             bubble = null
             bubbleClose = null
@@ -109,11 +126,64 @@ object DollOverlay {
         }
     }
 
+    /** 3D page never reported ready: fall back to the 2D puppy, visibly. */
+    private val readyTimeout = Runnable {
+        if (dog3d?.isReady != true) onDog3dError("載入逾時")
+    }
+
+    private fun onDog3dError(message: String) {
+        if (fellBack) return
+        fellBack = true
+        main.removeCallbacks(readyTimeout)
+        appContext?.let { applyCharacter(it) }
+        largeBubble("3D 小狗載入失敗，已切換 2D 小狗：$message", 30_000)
+    }
+
+    /**
+     * Show the picked character in the slot; main thread only. The 3D
+     * WebView is created lazily on first use and kept for later switches.
+     */
+    private fun applyCharacter(app: Context) {
+        val character = character(app)
+        if (character == CHARACTER_DOG3D && lastCharacter != null && lastCharacter != CHARACTER_DOG3D) {
+            fellBack = false // re-picked in settings: retry the 3D load
+        }
+        lastCharacter = character
+        val use3d = character == CHARACTER_DOG3D && !fellBack
+        if (use3d) {
+            if (dog3d == null) {
+                dog3d = Dog3DView(app).apply {
+                    setErrorListener { message -> main.post { onDog3dError(message) } }
+                }
+                slot?.addView(dog3d, FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            }
+            dog3d?.visibility = View.VISIBLE
+            robot?.visibility = View.GONE
+            if (dog3d?.isReady != true) {
+                main.removeCallbacks(readyTimeout)
+                main.postDelayed(readyTimeout, 15_000)
+            }
+        } else {
+            main.removeCallbacks(readyTimeout)
+            dog3d?.visibility = View.GONE
+            dog3d?.setPaused(true)
+            robot?.visibility = View.VISIBLE
+            robot?.setCharacter(if (character == CHARACTER_ROBOT) CHARACTER_ROBOT else CHARACTER_DOG)
+        }
+    }
+
+    private fun dog3dActive(): Boolean = dog3d?.visibility == View.VISIBLE && !fellBack
+
+    // Action dispatch: the 3D puppy when it is showing, else the 2D view.
+    private fun waveActive() { if (dog3dActive()) dog3d?.wave() else robot?.wave() }
+    private fun sayActive(text: String) { if (dog3dActive()) dog3d?.say(text) else robot?.say(text) }
+
     private fun show(app: Context) {
         appContext = app
         if (container != null) {
             // Already floating: a character switch applies in place.
-            robot?.setCharacter(character(app))
+            applyCharacter(app)
             return
         }
         val density = app.resources.displayMetrics.density
@@ -147,10 +217,16 @@ object DollOverlay {
             layoutParams = FrameLayout.LayoutParams(dp(40), dp(40), Gravity.TOP or Gravity.END)
             setOnClickListener { dismissBubble() }
         }
+        // The character slot: 2D artwork view, with the 3D WebView added
+        // over it when the 3D puppy is picked (fork.8).
+        val slotView = FrameLayout(app).apply {
+            addView(robotView, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        }
         val frame = FrameLayout(app).apply {
             addView(bubbleView)
             addView(closeView)
-            addView(robotView, FrameLayout.LayoutParams(dp(132), dp(132), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
+            addView(slotView, FrameLayout.LayoutParams(dp(132), dp(132), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         }
         @Suppress("DEPRECATION")
         val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -187,7 +263,7 @@ object DollOverlay {
                 MotionEvent.ACTION_UP -> {
                     val moved = abs(event.rawX - downX) + abs(event.rawY - downY)
                     if (moved < dp(12) && System.currentTimeMillis() - downAt < 400) {
-                        robotView.pet()
+                        if (dog3dActive()) dog3d?.pet() else robotView.pet()
                         // A tap is the person asking: show the full card behind
                         // the bubble while it is fresh; else ask Muse when a
                         // doll Worker is configured (fork.6); else open the app.
@@ -215,13 +291,18 @@ object DollOverlay {
             return
         }
         container = frame
+        slot = slotView
         robot = robotView
         bubble = bubbleView
         bubbleClose = closeView
         params = layout
+        applyCharacter(app)
         val screenReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
-                robotView.setPaused(intent?.action == Intent.ACTION_SCREEN_OFF)
+                val off = intent?.action == Intent.ACTION_SCREEN_OFF
+                robotView.setPaused(off)
+                // Rendering pauses with the screen off, resumes on (fork.8).
+                if (dog3dActive()) dog3d?.setPaused(off)
             }
         }
         app.registerReceiver(screenReceiver, IntentFilter().apply {
@@ -243,7 +324,7 @@ object DollOverlay {
             bubbleClose?.visibility = View.VISIBLE
             main.removeCallbacks(hideBubble)
             main.postDelayed(hideBubble, 6_000)
-            if (speaking) robot?.say(clean) else robot?.wave()
+            if (speaking) sayActive(clean) else waveActive()
         }
     }
 
@@ -276,7 +357,7 @@ object DollOverlay {
             bubbleClose?.visibility = View.VISIBLE
             main.removeCallbacks(hideBubble)
             main.postDelayed(hideBubble, durationMs)
-            robot?.wave()
+            waveActive()
         }
     }
 
@@ -313,7 +394,7 @@ object DollOverlay {
     fun askStarted(context: Context, question: String) {
         refresh(context.applicationContext)
         largeBubble("思考中…\n$question", 190_000)
-        main.post { robot?.thinking() }
+        main.post { if (dog3dActive()) dog3d?.thinking() else robot?.thinking() }
     }
 
     /**
@@ -327,7 +408,7 @@ object DollOverlay {
         lastCardUntil = System.currentTimeMillis() + 300_000
         refresh(app)
         largeBubble(answer, 120_000)
-        main.post { robot?.say(answer) }
+        main.post { sayActive(answer) }
         if (AppSettings.read(app).optBoolean(DollAsk.TTS_KEY, false)) speakAloud(app, answer)
     }
 
@@ -335,7 +416,7 @@ object DollOverlay {
     fun askError(context: Context, message: String) {
         refresh(context.applicationContext)
         largeBubble("問 Muse 失敗：$message", 30_000)
-        main.post { robot?.wave() }
+        main.post { waveActive() }
     }
 
     private var tts: android.speech.tts.TextToSpeech? = null
@@ -362,5 +443,5 @@ object DollOverlay {
     }
 
     /** An alarm started ringing: startle awake. */
-    fun alarm() = main.post { robot?.wakeUp() }
+    fun alarm() = main.post { if (dog3dActive()) dog3d?.wakeUp() else robot?.wakeUp() }
 }

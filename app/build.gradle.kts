@@ -63,8 +63,8 @@ android {
         // startForegroundService) is runtime-gated in GadgetService.
         minSdk = 24
         targetSdk = 35
-        versionCode = 20
-        versionName = if (modernRuntime) "0.6.0-beta.1-modern-fork.7" else "0.6.0-beta.1-fork.7"
+        versionCode = 21
+        versionName = if (modernRuntime) "0.6.0-beta.1-modern-fork.8" else "0.6.0-beta.1-fork.8"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             // One APK for every Android device. Python 3.11 is the newest

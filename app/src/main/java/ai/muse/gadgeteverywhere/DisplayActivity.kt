@@ -104,6 +104,8 @@ class DisplayActivity : Activity(), MuseScreen {
             }
             this.text = if (body.length > 800) body.take(800) + "…" else body
         }
+        // Lock-screen bubble screen stays on the 2D artwork (fork.8): it
+        // must appear instantly over the keyguard, with no WebView/GLB load.
         val robot = RobotView(this)
         // Explicit × on the bubble's top corner; tapping anywhere else
         // still closes too.

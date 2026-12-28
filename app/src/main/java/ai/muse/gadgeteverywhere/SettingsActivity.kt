@@ -150,28 +150,38 @@ class SettingsActivity : Activity() {
             ai.muse.gadgeteverywhere.doll.DollOverlay.refresh(this@SettingsActivity)
         }
         group.addView(dollSwitch)
-        // Character choice (fork.7): puppy by default, robot when off.
-        // Applies at once to the floating companion, no Save needed.
-        @android.annotation.SuppressLint("UseSwitchCompatOrMaterialCode")
-        val characterSwitch = Switch(this).apply {
-            text = getString(R.string.doll_character_dog)
-            setTextColor(getColor(R.color.ink))
-            isChecked = ai.muse.gadgeteverywhere.doll.DollOverlay.character(this@SettingsActivity) ==
-                ai.muse.gadgeteverywhere.doll.DollOverlay.CHARACTER_DOG
-            setPadding(0, 18, 0, 18)
-            tag = "doll_character"
+        // Character choice (fork.8): 3D puppy by default, 2D puppy or
+        // robot. Applies at once to the floating companion, no Save needed.
+        val characterLabel = Ui.bodyText(this, 15f).apply {
+            text = getString(R.string.doll_character)
+            setPadding(0, 18, 0, 0)
         }
-        characterSwitch.setOnCheckedChangeListener { _, dog ->
+        group.addView(characterLabel)
+        val characterGroup = RadioGroup(this).apply { tag = "doll_character" }
+        val characterOptions = listOf(
+            ai.muse.gadgeteverywhere.doll.DollOverlay.CHARACTER_DOG3D to R.string.doll_character_dog3d,
+            ai.muse.gadgeteverywhere.doll.DollOverlay.CHARACTER_DOG to R.string.doll_character_dog,
+            ai.muse.gadgeteverywhere.doll.DollOverlay.CHARACTER_ROBOT to R.string.doll_character_robot,
+        )
+        val currentCharacter = ai.muse.gadgeteverywhere.doll.DollOverlay.character(this)
+        characterOptions.forEach { (value, label) ->
+            characterGroup.addView(RadioButton(this).apply {
+                text = getString(label)
+                setTextColor(getColor(R.color.ink))
+                tag = value
+                isChecked = value == currentCharacter
+                setPadding(0, 12, 0, 12)
+            })
+        }
+        characterGroup.setOnCheckedChangeListener { groupView, checkedId ->
+            val value = groupView.findViewById<RadioButton>(checkedId)?.tag as? String
+                ?: return@setOnCheckedChangeListener
             val stored = AppSettings.read(this@SettingsActivity)
-            stored.put(
-                ai.muse.gadgeteverywhere.doll.DollOverlay.CHARACTER_KEY,
-                if (dog) ai.muse.gadgeteverywhere.doll.DollOverlay.CHARACTER_DOG
-                else ai.muse.gadgeteverywhere.doll.DollOverlay.CHARACTER_ROBOT,
-            )
+            stored.put(ai.muse.gadgeteverywhere.doll.DollOverlay.CHARACTER_KEY, value)
             try { AppSettings.write(this@SettingsActivity, stored) } catch (_: Exception) { }
             ai.muse.gadgeteverywhere.doll.DollOverlay.refresh(this@SettingsActivity)
         }
-        group.addView(characterSwitch)
+        group.addView(characterGroup)
         // Ask Muse (fork.6): the owner's doll Worker. Both fields filled in
         // means tapping the robot asks Muse; empty keeps tap-to-open-app.
         field(ai.muse.gadgeteverywhere.doll.DollAsk.URL_KEY, R.string.doll_worker_url)

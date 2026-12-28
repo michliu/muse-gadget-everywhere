@@ -301,7 +301,7 @@
     <string name="settings_home">Home Assistant</string>
     <string name="settings_mqtt">MQTT</string>
     <string name="settings_doll">デスクトップの相棒</string>
-    <string name="settings_doll_help">他のアプリの上に浮かぶ小さな相棒です。ドラッグでき、タップでなでられます。オンの間、カードは吹き出しにだけ表示され、全画面カードは開きません。タップするとカード全体を開け、吹き出しの × で閉じられます。読み上げに合わせて話し、アラームで驚いて起きます。オーバーレイ権限が必要です。下で子犬かロボットを選べます。doll Worker URL と token を入力すると、タップで Muse に質問できます（未入力ならアプリを開きます）。</string>
+    <string name="settings_doll_help">他のアプリの上に浮かぶ小さな相棒です。ドラッグでき、タップでなでられます。オンの間、カードは吹き出しにだけ表示され、全画面カードは開きません。タップするとカード全体を開け、吹き出しの × で閉じられます。読み上げに合わせて話し、アラームで驚いて起きます。オーバーレイ権限が必要です。下で 3D 子犬（既定）、2D 子犬、ロボットを選べます。3D の読み込みに失敗すると 2D 子犬に切り替わり、吹き出しで知らせます。doll Worker URL と token を入力すると、タップで Muse に質問できます（未入力ならアプリを開きます）。</string>
     <string name="doll_worker_url">doll Worker URL（Muse に質問）</string>
     <string name="doll_worker_token">doll Worker token</string>
     <string name="doll_tts">Muse の回答を読み上げる</string>
@@ -313,7 +313,10 @@
     <string name="doll_ask_empty">先に質問を入力してください</string>
     <string name="doll_ask_no_mic">この端末に音声認識がありません</string>
     <string name="doll_enabled">デスクトップの相棒を表示</string>
-    <string name="doll_character_dog">キャラクター：子犬（オフでロボット）</string>
+    <string name="doll_character">キャラクター</string>
+    <string name="doll_character_dog3d">3D 子犬</string>
+    <string name="doll_character_dog">2D 子犬</string>
+    <string name="doll_character_robot">ロボット</string>
     <string name="doll_needs_overlay">先にオーバーレイ権限を許可してください（Device、Diagnostics &amp; setup）。</string>
     <string name="settings_privacy">イベントと高度なアクセス</string>
     <string name="settings_home_help">任意の設定です。ご自身の Home Assistant に接続します。状態を読み取るだけなら、アクションを許可する必要はありません。</string>

@@ -217,13 +217,17 @@ Home actions report accepted/changed states; physical completion depends on the 
 ## Desktop companion (fork)
 
 Settings can show a floating companion (off by default, needs the
-overlay grant) wearing the owner's front-view artwork: a Saint Bernard
-puppy by default, or the cream-headed robot with headphones, chosen by
-a character switch that applies at once (fork.7). It
-is draggable, it pulses along during `speech.say`, and it startles awake
-when an alarm rings; idle float, blink squash, wave rock and pet bounce
-are transform animation over the still artwork. Its animation pauses
-while the screen is off.
+overlay grant). The character picker offers the owner's 3D Saint
+Bernard puppy (the default since fork.8: a transparent WebView running
+three.js over a bundled textured GLB, fully offline), the 2D puppy
+artwork, or the cream-headed robot with headphones, applying at once.
+It is draggable, it moves along during `speech.say` (raised-paw wave
+for cards, thinking head tilt while an ask is out), and it startles
+awake when an alarm rings; the 2D characters keep their transform
+animation over the still artwork. Animation and 3D rendering pause
+while the screen is off, and a 3D load failure falls back to the 2D
+puppy with a bubble note. The lock-screen wake bubble screen keeps the
+2D artwork so it appears instantly over the keyguard.
 
 While the companion is on, cards show only in its speech bubble — title
 plus multi-line text for at least 30 seconds (longer with `ttl_s`, capped)
